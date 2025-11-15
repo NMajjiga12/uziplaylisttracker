@@ -1,0 +1,37 @@
+{
+  "name": "soundcloud-playlist-app",
+  "version": "1.0.0",
+  "description": "A Node.js application to track and display SoundCloud playlist data with real-time updates",
+  "main": "src/backend/server.js",
+  "scripts": {
+    "start": "node src/backend/server.js",
+    "dev": "nodemon src/backend/server.js",
+    "build": "echo 'No build step required for this setup'",
+    "test": "echo 'No tests specified'"
+  },
+  "keywords": [
+    "soundcloud",
+    "playlist",
+    "tracker",
+    "api",
+    "react",
+    "nodejs"
+  ],
+  "author": "Your Name",
+  "license": "MIT",
+  "dependencies": {
+    "express": "^4.21.2",
+    "mongodb": "^7.0.0",
+    "node-cron": "^3.0.3",
+    "react": "^18.2.0",
+    "react-dom": "^18.2.0",
+    "react-player": "^3.4.0",
+    "soundcloud.ts": "^0.7.0"
+  },
+  "devDependencies": {
+    "nodemon": "^3.0.1"
+  },
+  "engines": {
+    "node": ">=14.0.0"
+  }
+}
