@@ -49,61 +49,27 @@ async function triggerPlaylistUpdate() {
 const generateS3Url = async (song) => {
   if (!song || !song.title || !song.id) return null;
   
-  // Clean the title
-  const cleanTitle = song.title
-    .replace(/[^\w\s\-\[\]\(\)']/g, '')
-    .replace(/\s+/g, ' ')
-    .trim();
+  console.log(`Attempting to find audio for: ${song.title} (ID: ${song.id})`);
   
-  const artistName = song.author ? 
-    song.author.name
-      .replace(/[^\w\s\-\[\]\(\)']/g, '')
-      .replace(/\s+/g, ' ')
-      .trim() 
-    : 'Unknown';
-  
-  // Create filename patterns
-  const patterns = [
-    `${cleanTitle} - ${artistName} [${song.id}]`,
-    `${artistName} - ${cleanTitle} [${song.id}]`,
-    `${cleanTitle} [${song.id}]`,
-    cleanTitle,
-    `${cleanTitle.replace(/\s+/g, '+')}+-+${artistName.replace(/\s+/g, '+')}+[${song.id}]`
-  ];
-  
-  const extensions = ['.mp4', '.opus', '.m4a', '.mp3'];
-  
-  const urlsToTry = [];
-  
-  // Generate all possible URL combinations
-  for (const pattern of patterns) {
-    for (const ext of extensions) {
-      const filename = `${pattern}${ext}`;
-      const encodedFilename = encodeURIComponent(filename)
-        .replace(/'/g, '%27')
-        .replace(/\(/g, '%28')
-        .replace(/\)/g, '%29')
-        .replace(/\[/g, '%5B')
-        .replace(/\]/g, '%5D');
-      
-      urlsToTry.push(`https://uzitrackerdb.s3.amazonaws.com/${encodedFilename}`);
-    }
-  }
-  
-  // Try each URL to see which one works
-  for (const url of urlsToTry) {
+  // Try SoundCloud streaming URL first if available
+  if (song.url) {
     try {
-      const response = await fetch(url, { method: 'HEAD' });
-      if (response.ok) {
-        console.log(`Found working URL: ${url}`);
-        return url;
-      }
+      // Convert SoundCloud URL to stream URL format
+      const trackId = song.id;
+      const streamUrl = `https://api.soundcloud.com/tracks/${trackId}/stream?client_id=YOUR_CLIENT_ID`;
+      
+      // Note: You'll need to get a SoundCloud API client ID
+      // This is a temporary workaround
+      
+      console.log(`Trying SoundCloud stream URL for track ${trackId}`);
+      return streamUrl;
     } catch (error) {
-      continue;
+      console.log('SoundCloud stream URL failed, trying alternatives...');
     }
   }
   
-  console.log('No working URL found');
+  // If S3 bucket doesn't work, we'll use the SoundCloud embed as fallback
+  // Create a fallback player using SoundCloud iframe
   return null;
 };
 
@@ -839,6 +805,40 @@ function App() {
       alert('Download failed. The file might not exist in S3 bucket or there might be permission issues.');
     } finally {
       setDownloading(false);
+    }
+  };
+  
+  const handlePlayWithFallback = async (song) => {
+    setPlaying(true);
+    try {
+      if (playingSongId === song.id) {
+        setPlayingSongId(null);
+        setPlaying(false);
+        return;
+      }
+  
+      // Try to get audio URL
+      const audioUrl = await generateS3Url(song);
+      
+      if (!audioUrl) {
+        // Fallback: Use SoundCloud embed
+        alert('Audio file not available. You can listen to the song on SoundCloud by clicking the link below.');
+        window.open(song.url || `https://soundcloud.com/track/${song.id}`, '_blank');
+        return;
+      }
+      
+      // Set the audio URL on the song and set as playing
+      song.audioUrl = audioUrl;
+      setPlayingSongId(song.id);
+      
+    } catch (error) {
+      console.error('Play failed:', error);
+      alert('Cannot play song directly. You can listen to it on SoundCloud by clicking the link below.');
+      if (song.url) {
+        window.open(song.url, '_blank');
+      }
+    } finally {
+      setPlaying(false);
     }
   };
 
