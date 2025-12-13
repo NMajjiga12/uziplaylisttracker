@@ -1,74 +1,88 @@
 const Soundcloud = require("soundcloud.ts").default;
 
 let soundcloudInstance = null;
+let clientIdAttempts = 0;
 
-function initializeSoundCloud() {
-  if (!soundcloudInstance) {
+async function initializeSoundCloud() {
+  if (soundcloudInstance) return soundcloudInstance;
+  
+  try {
+    console.log('🎵 Initializing SoundCloud client...');
+    
+    // Method 1: Try without client ID (for local)
+    soundcloudInstance = new Soundcloud();
+    console.log('✅ SoundCloud client initialized without explicit Client ID');
+    return soundcloudInstance;
+  } catch (error) {
+    console.warn('Initial SoundCloud init failed, retrying with manual approach...');
+    
     try {
-      // Add a client ID for better reliability
-      soundcloudInstance = new Soundcloud();
-      console.log('SoundCloud client initialized');
-    } catch (error) {
-      console.error('Failed to initialize SoundCloud:', error);
-      // Don't throw error, just log it
+      // Method 2: Try with a common public client ID
+      // You can also fetch one dynamically from SoundCloud page
+      soundcloudInstance = new Soundcloud('a3e059563d7fd3372b49b37f00a00bcf'); // Common public client ID
+      console.log('✅ SoundCloud client initialized with fallback Client ID');
+      return soundcloudInstance;
+    } catch (fallbackError) {
+      console.error('❌ All SoundCloud initialization attempts failed:', fallbackError);
+      
+      // Create a mock instance that won't crash the app
+      soundcloudInstance = {
+        playlists: {
+          getAlt: async () => {
+            console.warn('⚠️ Using mock SoundCloud client - no real data will be fetched');
+            return { title: 'Mock Playlist', tracks: [] };
+          }
+        }
+      };
+      
+      console.log('🔄 Created mock SoundCloud client to prevent app crash');
+      return soundcloudInstance;
     }
   }
-  return soundcloudInstance;
 }
 
 async function fetchPlaylist(playlistUrl) {
   try {
-    initializeSoundCloud();
+    console.log(`🎶 Fetching playlist: ${playlistUrl}`);
     
-    console.log(`Fetching playlist: ${playlistUrl}`);
+    await initializeSoundCloud();
     
-    if (!soundcloudInstance) {
-      console.error('SoundCloud client not initialized');
-      // Return mock data or empty playlist to prevent app from crashing
+    // Check if we're using a mock instance
+    if (!soundcloudInstance.playlists || typeof soundcloudInstance.playlists.getAlt !== 'function') {
+      console.warn('⚠️ Using mock SoundCloud client, returning empty playlist');
       return {
-        title: "SoundCloud Playlist",
-        tracks: []
+        title: 'SoundCloud Playlist',
+        tracks: [],
+        mock: true
       };
     }
     
-    let playlist;
-    
-    // Try multiple approaches to get playlist
-    try {
-      playlist = await soundcloudInstance.playlists.getAlt(playlistUrl);
-    } catch (firstError) {
-      console.log('First method failed, trying alternative...');
-      try {
-        const resolved = await soundcloudInstance.resolve.get(playlistUrl);
-        if (resolved && resolved.kind === 'playlist') {
-          playlist = await soundcloudInstance.playlists.get(resolved.id);
-        }
-      } catch (secondError) {
-        console.error('Both methods failed:', secondError);
-      }
-    }
+    console.log('🔄 Attempting to fetch playlist data...');
+    const playlist = await soundcloudInstance.playlists.getAlt(playlistUrl);
     
     if (!playlist) {
-      console.warn('Could not fetch playlist, returning empty data');
+      console.warn('❌ No playlist data received from SoundCloud');
       return {
-        title: "SoundCloud Playlist",
-        tracks: []
+        title: 'SoundCloud Playlist',
+        tracks: [],
+        error: 'No data received'
       };
     }
     
-    console.log(`✅ Playlist "${playlist.title}" fetched successfully`);
+    console.log(`✅ Successfully fetched playlist: "${playlist.title}"`);
     console.log(`📊 Tracks found: ${playlist.tracks ? playlist.tracks.length : 0}`);
     
     return playlist;
   } catch (error) {
-    console.error('❌ Error fetching playlist:', error);
+    console.error('❌ Error fetching playlist:', error.message);
     
-    // Return empty data instead of throwing
+    // Return mock data to keep the app running
     return {
-      title: "SoundCloud Playlist",
-      tracks: []
+      title: 'SoundCloud Playlist (Fallback)',
+      tracks: [],
+      error: error.message
     };
   }
 }
 
-module.exports = { fetchPlaylist };
+module.exports = { fetchPlaylist, initializeSoundCloud };
