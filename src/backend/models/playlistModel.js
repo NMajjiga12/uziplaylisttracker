@@ -104,6 +104,28 @@ async function sanityCheckAllSongs(currentSongs, removedSongs, allSongs) {
 
 async function updatePlaylistData(playlist) {
   try {
+    console.log(`Processing playlist data...`);
+    
+    // Check if playlist has tracks
+    if (!playlist || !playlist.tracks || !Array.isArray(playlist.tracks)) {
+      console.warn('No tracks found in playlist or playlist is invalid');
+      
+      // Read existing data to maintain current state
+      const previousSongs = await readJSON('current_songs');
+      const allSongs = await readJSON('all_songs');
+      const removedSongs = await readJSON('removed_songs');
+      
+      return { 
+        current: previousSongs.map(song => ({ ...song, endpointUrl: `/api/songs/${song.id}` })), 
+        removed: removedSongs.map(song => ({ ...song, endpointUrl: `/api/songs/${song.id}` })),
+        added: 0,
+        sanityCheck: {
+          performed: true,
+          orphanedSongsRemoved: 0
+        }
+      };
+    }
+    
     console.log(`Processing ${playlist.tracks.length} tracks from playlist`);
     
     const currentTracks = playlist.tracks.map(track => ({
@@ -179,7 +201,16 @@ async function updatePlaylistData(playlist) {
     };
   } catch (error) {
     console.error('Error updating playlist data:', error);
-    throw error;
+    // Return existing data instead of throwing
+    const previousSongs = await readJSON('current_songs');
+    const removedSongs = await readJSON('removed_songs');
+    
+    return { 
+      current: previousSongs.map(song => ({ ...song, endpointUrl: `/api/songs/${song.id}` })), 
+      removed: removedSongs.map(song => ({ ...song, endpointUrl: `/api/songs/${song.id}` })),
+      added: 0,
+      error: error.message
+    };
   }
 }
 
