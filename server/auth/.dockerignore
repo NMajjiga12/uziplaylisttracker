@@ -4,3 +4,4 @@
 !catalog.mjs
 !server.mjs
 !setup.mjs
+credentials*.txt*

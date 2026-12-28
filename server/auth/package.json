@@ -6,7 +6,7 @@
     "node": ">=22.19"
   },
   "scripts": {
-    "test": "node --test accounts.spec.mjs"
+    "test": "node --test accounts.spec.mjs setup.spec.mjs"
   },
   "dependencies": {
     "@node-rs/argon2": "2.2.2",

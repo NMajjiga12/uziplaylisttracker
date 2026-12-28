@@ -3,11 +3,15 @@ dist/
 release/
 coverage/
 .env*
+credentials.txt*
+credentials.*.txt
+!credentials.example.txt
 .local/
 *.log
 *.zip
 .wrangler/
 worker/wrangler.json
+worker/wrangler.*.local.json
 .dev.vars*
 *.pem
 *.key

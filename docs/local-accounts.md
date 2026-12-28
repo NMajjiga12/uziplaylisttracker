@@ -8,17 +8,23 @@ Use the Ubuntu host terminal with Docker Compose and Python 3. Keep the existing
 
 ```sh
 sudo docker compose build shared
+test -e credentials.txt || install -m 600 credentials.example.txt credentials.txt
+chmod 600 credentials.txt
+nano credentials.txt
+sudo python3 setup.py --check
 sudo python3 setup.py
 sudo docker compose up -d shared
 sudo docker compose logs --tail 15 shared
 ```
 
-Setup asks for four values. Enter them privately in the terminal. Do not paste them into source code or chat.
+Complete the private file on CasaOS. Use one value per line with no surrounding quotes. Keep the filename beside setup.py. If upgrading an existing installation, exclude credentials.txt during extraction so your working copy is preserved. Use the same gateway key already configured in the Worker. The alternative interactive command is `sudo python3 setup.py --interactive`.
 
 1. A shared username of 3–40 letters, numbers, underscores, periods or hyphens.
 2. A unique shared password of 15–128 characters. Share only the username and password using a password manager.
 3. A separate gateway key. Generate 64 random hexadecimal characters in a password manager. Keep the key for the Worker secret in step 2. Neither visitor needs it.
-4. Your existing read-only PostgreSQL URL for user `tracker_reader`, host `127.0.0.1`, port `55432`, database `tracker`. Use the existing API's reader connection string with its URL-encoded password. Do not supply a database owner login or query parameters.
+4. Enter the existing raw `tracker_reader` password under `DB_PASSWORD`, leaving `DATABASE_URL` blank. Alternatively leave `DB_PASSWORD` blank and enter your existing read-only PostgreSQL URL for user `tracker_reader`, host `127.0.0.1`, port `55432`, database `tracker`. Use the existing API's reader connection string with its URL-encoded password. Do not supply a database owner login or query parameters.
+
+The check validates the fields and runs a zero-row read of the catalog before any replacement. Only the regular setup command saves settings. The source credentials.txt contains plaintext secrets. Remove it once setup succeeds and you have saved the values in a password manager. Never upload the completed file. Changing this file alone does not change the running service.
 
 The initialized Docker volume holds the username, Argon2id hash, gateway key and database connection string in a private file. Protect access to Docker, the host and backups. The shared password itself is never written to that file. This service uses Linux host networking and listens only on `127.0.0.1:17842`. It reads the existing tables and creates no database objects.
 
