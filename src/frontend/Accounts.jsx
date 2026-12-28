@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react'
+import { Brand } from './Artwork.jsx'
 
 async function account(path, body) {
   const response=await fetch('/api/'+path, {
@@ -32,8 +33,9 @@ export function Accounts({Library}) {
   if (user===undefined) return <main aria-busy={!message}>{message ?
     <p role="alert">{message} <a href="/">Retry</a></p> : <div className="skeleton"/>}</main>
   if (!user) return <main className="login">
-    <small>Private playlist archive</small><h1>Lil Uzi Vert</h1>
+    <Brand/>
     <form className="account" method="post" onSubmit={login}>
+      <h1>Sign in to the archive</h1>
       <label>Username<input name="username" autoComplete="username" autoCapitalize="none" required maxLength={40}/></label>
       <label>Password<input type="password" name="password" autoComplete="current-password" required maxLength={128}/></label>
       <button disabled={busy}>{busy?'Signing in…':'Sign in'}</button>

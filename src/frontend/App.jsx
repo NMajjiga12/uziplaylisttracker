@@ -3,11 +3,14 @@ import { createRoot } from 'react-dom/client'
 import { isTrackPage } from '../soundcloud.js'
 import { storedLength } from './storage.js'
 import { Accounts } from './Accounts.jsx'
+import {Brand, Tape, Icon} from './Artwork.jsx'
 import './App.css'
 
 const pageSize = 50
-const tabs = ['Current', 'Removed', 'All tracks']
-const date = value => new Date(value).toLocaleDateString(undefined, { day:'numeric', month:'short', year:'numeric' })
+const tabs = ['Current playlist', 'Removed', 'All tracks']
+const source='https://soundcloud.com/luvshrimpie/sets/bufminl3qogq'
+const dateFormat=new Intl.DateTimeFormat(undefined,{day:'numeric',month:'short',year:'numeric'})
+const date = value => value && Number.isFinite(Date.parse(value)) ? dateFormat.format(new Date(value)) : 'Unknown'
 function duration(ms) {
   if (!Number(ms)) return 'N/A'
   const seconds = Math.round(ms / 1000)
@@ -20,11 +23,11 @@ function Player({ track, close }) {
     <strong>{track.title}</strong>
     {failed ? <span role="alert">Playback failed. Check the imported MP3.</span> :
       <audio autoPlay controls src={'/api/audio/' + track.id} onError={() => setFailed(true)} />}
-    <button onClick={close}>Close</button>
+    <button onClick={close} aria-label="Close player"><Icon name="close"/></button>
   </footer>
 }
 
-function Storage({rows}) {
+function Storage({rows,dialog}) {
   const run = useRef(null)
   const [result, setResult] = useState(null)
   useEffect(() => () => run.current?.abort(), [])
@@ -56,8 +59,11 @@ function Storage({rows}) {
     run.current = null
     update()
   }
-  return <details className="storage">
-    <summary>Database report</summary>
+  return <dialog ref={dialog} aria-labelledby="report-title" onClose={()=>run.current?.abort()}>
+    <header><h2 id="report-title">Database report</h2>
+      <button aria-label="Close report" onClick={()=>dialog.current.close()}><Icon name="close"/></button>
+    </header>
+    <p>{rows.filter(row=>row.available).length} of {rows.length} tracks have stored audio, including removed tracks.</p>
     <a href="/api/database" target="_blank" rel="noopener noreferrer">Counts and latest additions (JSON)</a>
     <button onClick={verify} disabled={!rows.length && !result?.active}>
       {result?.active ? 'Stop check' : 'Check stored sizes'}
@@ -67,7 +73,7 @@ function Storage({rows}) {
       {' · '}{(result.bytes / 1048576).toFixed(1)} MiB
       {!!result.failed.length && ' · Could not verify IDs ' + result.failed.join(', ')}
     </output>}
-  </details>
+  </dialog>
 }
 
 function App({expired, signOut}) {
@@ -76,12 +82,17 @@ function App({expired, signOut}) {
   const [error, setError] = useState(false)
   const [tab, setTab] = useState(0)
   const [term, setTerm] = useState('')
-  const [local, setLocal] = useState(false)
+  const [audio, setAudio] = useState('')
+  const [sort, setSort] = useState('playlist')
+  const dialog=useRef(null)
+  const fetching=useRef(false)
   const [downloadable, setDownloadable] = useState(false)
   const [page, setPage] = useState(0)
   const [playing, setPlaying] = useState(null)
 
   async function refresh() {
+    if (fetching.current) return
+    fetching.current=true
     setBusy(true)
     try {
       const response = await fetch('/api/songs', { signal: AbortSignal.timeout(15000) })
@@ -90,7 +101,7 @@ function App({expired, signOut}) {
       setRows(await response.json())
       setError(false)
     } catch { setRows([]); setPlaying(null); setError(true) }
-    finally { setBusy(false) }
+    finally { fetching.current=false; setBusy(false) }
   }
   useEffect(() => {
     refresh()
@@ -98,76 +109,142 @@ function App({expired, signOut}) {
     return () => clearInterval(timer)
   }, [])
 
-  const current = rows?.filter(row => row.position).length || 0
+  const current = rows?.filter(row=>!row.removed_at).length || 0
   const counts = [current, (rows?.length || 0) - current, rows?.length]
   const filtered = useMemo(() => {
     const query = term.trim().toLowerCase()
-    return (rows || []).filter(row =>
+    const results=(rows || []).filter(row =>
       (tab === 2 || Boolean(row.removed_at) === (tab === 1)) &&
-      (!local || row.available) &&
+      (!audio || Boolean(row.available) === (audio==='stored')) &&
       (!downloadable || row.downloadable) &&
-      [row.title, row.uploader, row.id].some(value => value?.toLowerCase().includes(query)))
-  }, [rows, term, tab, local, downloadable])
+      [row.title, row.uploader, row.id].some(value => String(value ?? '').toLowerCase().includes(query)))
+    if (sort==='title') results.sort((a,b)=>(a.title || '').localeCompare(b.title || ''))
+    if (sort==='duration') results.sort((a,b)=>b.duration-a.duration)
+    if (sort==='date') results.sort((a,b)=>Date.parse(b.first_seen)-Date.parse(a.first_seen))
+    return results
+  }, [rows, term, tab, audio, downloadable, sort])
   const last = Math.max(0, Math.ceil(filtered.length / pageSize) - 1)
-  const start = Math.min(page, last) * pageSize
-  const checked = rows?.[0]?.checked_at
-  return <main>
-    <header>
-      <svg viewBox="0 0 86 54" aria-hidden="true">
-        <path fill="currentColor" fillRule="evenodd" d="M0 0H86V54H0Z M7 7H79V37H7Z M15 54L19 42H67L71 54Z"/>
-        <path stroke="currentColor" strokeWidth="5" fill="none" d="M23 14H63A8 8 0 0 1 63 30H23A8 8 0 0 1 23 14Z"/>
-        <circle cx="23" cy="22" r="4" fill="currentColor"/><circle cx="63" cy="22" r="4" fill="currentColor"/>
-      </svg>
-      <div><small>SoundCloud / luvshrimpie</small><h1>Lil Uzi Vert</h1></div>
-      <aside>{checked && <span>Synced {new Date(checked).toLocaleString()}</span>}
-        <button disabled={busy} onClick={refresh}>Refresh library</button>
+  const active = Math.min(page,last)
+  const start = active * pageSize
+  const checked = rows?.reduce((latest,row)=>row.checked_at>latest ? row.checked_at : latest,'')
+  const hasFilters = term || audio || downloadable
+  function reset() {
+    setTerm('')
+    setAudio('')
+    setDownloadable(false)
+    setSort('playlist')
+    setPage(0)
+  }
+  return <div className="dashboard">
+    <aside className="sidebar">
+      <Brand/>
+      <nav aria-label="Library">
+        <small>Library</small>
+        {tabs.map((name, i) => <button key={name} aria-pressed={tab===i}
+          onClick={()=>{setTab(i);setPage(0)}}>
+          <Icon name={['current','removed','all'][i]}/>{name}<b>{rows && counts[i]}</b>
+        </button>)}
+      </nav>
+      <div className="tools">
+        <small>Tools</small>
+        <button disabled={!rows || error} onClick={()=>dialog.current.showModal()}>
+          <Icon name="report"/>Database report
+        </button>
+        <a target="_blank" rel="noopener noreferrer" href={source}><Icon name="external"/>Source playlist</a>
+      </div>
+      <Tape/>
+    </aside>
+    <main>
+      <header className="bar">
+        <span>Library <Icon name="next"/> <strong>{tabs[tab]}</strong></span>
+        {checked && <time dateTime={checked}>Synced {new Date(checked).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'})}</time>}
         {signOut || <a href="/cdn-cgi/access/logout" title="End your Cloudflare Access sessions">Sign out</a>}
-      </aside>
-    </header>
-    <nav aria-label="Library">
-      {tabs.map((name, i) => <button key={name} aria-pressed={tab === i}
-        onClick={() => { setTab(i); setPage(0) }}>{name} <b>{rows && counts[i]}</b></button>)}
-    </nav>
-    <section aria-label="Filters">
-      <input type="search" aria-label="Search tracks" placeholder="Search title, uploader or ID"
-        value={term} onChange={e => { setTerm(e.target.value); setPage(0) }} />
-      <label><input type="checkbox" checked={local} onChange={e => { setLocal(e.target.checked); setPage(0) }} /> With audio</label>
-      <label><input type="checkbox" name="downloadable" checked={downloadable}
-        onChange={e => { setDownloadable(e.target.checked); setPage(0) }} /> Downloads enabled on SoundCloud</label>
-      <span aria-live="polite">{rows && filtered.length + (filtered.length === 1 ? ' track' : ' tracks')}</span>
-    </section>
-    {rows && !error && <Storage rows={rows}/>}
-    {error && <p role="alert">Couldn’t refresh the library. Reload to renew your Cloudflare sign-in or check your connection.</p>}
-    <table>
-      <thead><tr><th>#</th><th>Track / ID</th><th>Uploader</th><th>Time</th><th>{tab === 1 ? 'Removed' : 'First seen'}</th><th>Audio</th></tr></thead>
-      <tbody>
-        {!rows && !error && Array.from({length:7}, (_, i) => <tr key={i}><td colSpan="6"><div className="skeleton"/></td></tr>)}
-        {filtered.slice(start, start + pageSize).map(row => <tr key={row.id} aria-current={playing?.id === row.id}>
-          <td>{row.position ?? 'Out'}</td>
-          <td><strong>{row.title}</strong><code>{row.id}
-            {isTrackPage(row.permalink) && <a className="source" href={row.permalink} target="_blank"
-              rel="noopener noreferrer" aria-label={'Open ' + row.title + ' on SoundCloud'}>Open SoundCloud</a>}
-          </code></td>
-          <td>{row.uploader || 'Unknown'}</td>
-          <td>{duration(row.duration)}</td>
-          <td>{date(tab === 1 ? row.removed_at : row.first_seen)}</td>
-          <td>{row.available ? <>
-            <button onClick={() => setPlaying(playing?.id === row.id ? null : row)}>
-              {playing?.id === row.id ? 'Stop' : 'Play'}</button>
-            <a download={row.id + '.mp3'} href={'/api/audio/' + row.id + '/download'}>Save MP3</a>
-          </> : 'No audio'}</td>
-        </tr>)}
-      </tbody>
-    </table>
-    {!error && rows && !filtered.length && <p>{!rows.length ? 'Library empty.' :
-      term || local || downloadable ? 'No tracks match these filters.' : 'No tracks in this view.'}</p>}
-    {last > 0 && <section>
-      <button disabled={!start} onClick={() => setPage(start / pageSize - 1)}>Previous</button>
-      Page {start / pageSize + 1} of {last + 1}
-      <button disabled={page >= last} onClick={() => setPage(page + 1)}>Next</button>
-    </section>}
-    {playing && <Player key={playing.id} track={playing} close={() => setPlaying(null)} />}
-  </main>
+      </header>
+      <div className="workspace">
+        <header className="heading">
+          <div><h1>Lil Uzi Vert</h1><a href={source} target="_blank" rel="noopener noreferrer">SoundCloud / luvshrimpie <Icon name="external"/></a></div>
+          <button className="primary" disabled={busy} onClick={refresh}><Icon name="refresh"/>{busy?'Refreshing':'Refresh library'}</button>
+        </header>
+        <section className="filters" aria-label="Filters">
+          <label>Search tracks
+            <span className="search"><Icon name="search"/>
+              <input type="search" placeholder="Title, uploader or track ID" value={term}
+                onChange={e=>{setTerm(e.target.value);setPage(0)}}/>
+            </span>
+          </label>
+          <label>Stored audio
+            <select value={audio} onChange={e=>{setAudio(e.target.value);setPage(0)}}>
+              <option value="">All tracks</option><option value="stored">With audio</option><option value="missing">Missing audio</option>
+            </select>
+          </label>
+          <label>SoundCloud downloads
+            <select value={downloadable?'enabled':''} onChange={e=>{setDownloadable(!!e.target.value);setPage(0)}}>
+              <option value="">All tracks</option><option value="enabled">Downloads enabled</option>
+            </select>
+          </label>
+          <button className="reset" disabled={!hasFilters && sort==='playlist'} onClick={reset}>Reset</button>
+        </section>
+        {rows && !error && <Storage rows={rows} dialog={dialog}/>}
+        <section className="catalog" aria-label="Track list" aria-busy={busy}>
+          <header className="listbar">
+            <h2>Track list</h2>
+            <span aria-live="polite">{rows && (filtered.length ? (start+1)+'–'+Math.min(start+pageSize,filtered.length)+' of '+filtered.length : '0 tracks')}</span>
+            <label>Sort by
+              <select value={sort} onChange={e=>{setSort(e.target.value);setPage(0)}}>
+                <option value="playlist">Playlist order</option><option value="date">Newest added</option>
+                <option value="title">Track title</option><option value="duration">Longest first</option>
+              </select>
+            </label>
+            {last>0 && <Pagination active={active} last={last} setPage={setPage}/>}
+          </header>
+          <table>
+            <thead><tr><th>#</th><th>Track / ID</th><th>Uploader</th><th>Length</th><th>{tab===1?'Removed':'First seen'}</th><th>Actions</th></tr></thead>
+            <tbody>
+              {!rows && Array.from({length:8},(_,i)=><tr key={i}>{Array.from({length:6},(_,j)=><td key={j}><div className="skeleton"/></td>)}</tr>)}
+              {filtered.slice(start,start+pageSize).map(row=>{
+                const selected=playing?.id===row.id
+                return <tr key={row.id} aria-current={selected}>
+                  <td>{row.position ?? 'Out'}</td>
+                  <td><div className="track">
+                    <button className="play" disabled={!row.available}
+                      title={!row.available?'No stored audio':selected?'Stop':'Play'}
+                      aria-label={(!row.available?'No stored audio for ':selected?'Stop ':'Play ')+row.title}
+                      onClick={()=>setPlaying(selected?null:row)}>
+                      <svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d={selected?'M3 3h10v10H3z':'M4 2l10 6-10 6z'}/></svg>
+                    </button>
+                    <div><strong title={row.title}>{row.title}</strong><code>{row.id}</code></div>
+                  </div></td>
+                  <td title={row.uploader}>{row.uploader || 'Unknown'}</td>
+                  <td>{duration(row.duration)}</td>
+                  <td>{date(tab===1?row.removed_at:row.first_seen)}</td>
+                  <td><div className="actions">
+                    {row.available ? <a aria-label={'Save MP3 of '+row.title} title="Save MP3" download={row.id+'.mp3'}
+                      href={'/api/audio/'+row.id+'/download'}><Icon name="download"/></a> : <span>No audio</span>}
+                    {isTrackPage(row.permalink) && <a href={row.permalink} target="_blank" rel="noopener noreferrer"
+                      title="Open SoundCloud" aria-label={'Open '+row.title+' on SoundCloud'}><Icon name="external"/></a>}
+                  </div></td>
+                </tr>
+              })}
+            </tbody>
+          </table>
+          {error && <p role="alert">Couldn’t refresh the library. Check your connection and retry.</p>}
+          {!error && rows && !filtered.length && <p>{!rows.length?'Library empty.':hasFilters?'No tracks match these filters.':'No tracks in this view.'}</p>}
+          {last>0 && <Pagination active={active} last={last} setPage={i=>{setPage(i);window.scrollTo(0,0)}}/>}
+        </section>
+      </div>
+      {playing && <Player key={playing.id} track={playing} close={()=>setPlaying(null)}/>}
+    </main>
+  </div>
+}
+
+function Pagination({active,last,setPage}) {
+  const first=Math.max(0,Math.min(active-1,last-2))
+  return <nav className="pages" aria-label="Track pages">
+    <button aria-label="Previous page" disabled={!active} onClick={()=>setPage(active-1)}><Icon name="prev"/></button>
+    {Array.from({length:Math.min(3,last+1)},(_,i)=>first+i).map(i=>
+      <button key={i} aria-current={active===i?'page':undefined} onClick={()=>setPage(i)}>{i+1}</button>)}
+    <button aria-label="Next page" disabled={active===last} onClick={()=>setPage(active+1)}><Icon name="next"/></button>
+  </nav>
 }
 
 createRoot(document.getElementById('root')).render(<Accounts Library={App}/>)

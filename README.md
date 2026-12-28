@@ -6,7 +6,7 @@ The tracker follows a SoundCloud playlist over time. Search by title, uploader o
 
 **[Set up one shared login on CasaOS](docs/local-accounts.md)**. The site has a username and password form, independent browser sessions and a sign-out button. Only the server operator can change credentials. Existing installations retain Cloudflare Access until the owner switches modes.
 
-The React client refreshes the catalog every minute while the tab is visible. Opening the site never starts a playlist sync.
+Use the library navigation to switch views. Filter by **Missing audio** to find tracks without a stored file, or sort by title, newest addition or duration. **Reset** restores playlist order and clears filters. The React client refreshes the catalog every minute while the tab is visible. Opening the site never starts a playlist sync.
 
 ## How requests reach the database
 
