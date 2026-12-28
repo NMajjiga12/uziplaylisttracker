@@ -1,0 +1,6 @@
+*
+!package*.json
+!accounts.mjs
+!catalog.mjs
+!server.mjs
+!setup.mjs

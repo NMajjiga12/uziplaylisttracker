@@ -1,6 +1,6 @@
 # Deploy the website and check CasaOS
 
-These instructions use Cloudflare Access. For the separate username/password integration and source-only CasaOS export, see [Local accounts](local-accounts.md). The standard configuration generator keeps Access mode.
+These instructions cover the original Cloudflare Access installation and rollback. For the shared username and password use [Shared login](local-accounts.md). The standard configuration generator keeps Access mode unless given the shared option.
 
 Use this guide for the existing installation. A fresh clone can build and test the website. Rebuilding the server also requires the private CasaOS project, its configuration and a database backup.
 
@@ -21,7 +21,7 @@ The generator binds `ASSETS` to `dist/site`, runs the Worker before assets, bind
 5. Run `npm.cmd run check:live` to test anonymous requests to the production homepage, both assets, session, songs, database report and both audio paths. Each should redirect to Cloudflare Access. The hostname is configured in [check-live.mjs](../packaging/check-live.mjs).
 6. Sign in at the [site](https://uzi-tracker.nmajjiga.workers.dev/). Open the [session check](https://uzi-tracker.nmajjiga.workers.dev/api/session) in the same browser. Expect a service identifier such as `{"service":"uzi-tracker-1.0.3"}`. Check the filters, then compare the [database report](https://uzi-tracker.nmajjiga.workers.dev/api/database) with the server counts below. Anonymous checks alone cannot verify the database.
 
-For a website regression, roll back the Worker to the previous working version in Cloudflare deployment history. Leave the database and jobs running. For sign-in changes, see [Manage guest access](access.md). A Worker rollback does not change identity providers or Access policies.
+For a website regression, roll back the Worker to the previous working version in Cloudflare deployment history. Leave the database and jobs running. A Worker rollback does not change identity providers or Access policies.
 
 ## CasaOS service inventory
 

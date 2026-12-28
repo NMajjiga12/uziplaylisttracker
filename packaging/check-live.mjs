@@ -1,4 +1,5 @@
 const site = new URL('https://uzi-tracker.nmajjiga.workers.dev')
+const shared = process.argv.includes('--shared')
 const paths = ['/', '/App.css', '/App.js', '/api/session', '/api/songs', '/api/database',
   '/api/audio/1', '/api/audio/1/download']
 
@@ -9,6 +10,12 @@ for (const path of paths) {
       redirect:'manual', credentials:'omit', signal:AbortSignal.timeout(15000)
     })
     await response.body?.cancel()
+    if (shared) {
+      const expected=path.startsWith('/api/')?401:200
+      if (response.status!==expected) throw new Error('Unexpected anonymous response '+response.status)
+      console.log(path,response.status)
+      continue
+    }
     const location = new URL(response.headers.get('location') || '/', site)
     if (![302,303,307,308].includes(response.status) ||
         !/^https:\/\/[a-z0-9-]+\.cloudflareaccess\.com$/.test(location.origin) ||

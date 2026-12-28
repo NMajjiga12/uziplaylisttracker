@@ -1,0 +1,13 @@
+name: tracker-shared
+services:
+  shared:
+    build: .
+    network_mode: host
+    read_only: true
+    restart: unless-stopped
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    volumes:
+      - settings:/run/tracker
+volumes:
+  settings:

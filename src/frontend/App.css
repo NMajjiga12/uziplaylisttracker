@@ -79,10 +79,8 @@ audio { width:50% }
 .login { max-width:500px; padding-top:12vh }
 .account { display:flex; flex-wrap:wrap; gap:14px; align-items:end; margin:20px 0 }
 .account label { display:grid; gap:6px; max-width:100% }
-.account input,.account select { background:#212423; border:1px solid #646965; padding:10px; width:100%; min-width:0; font:inherit; color:inherit }
+.account input { background:#212423; border:1px solid #646965; padding:10px; width:100%; min-width:0; font:inherit; color:inherit }
 .account button { padding:11px 18px; color:#191b1b; background:var(--signal); font-weight:600 }
 .account output { width:100% }
 .login label,.login button { width:100% }
-.settings { padding:16px 0; border-bottom:1px solid var(--rule) }
-.settings summary { cursor:pointer; padding:7px 0 }
 aside button + button { margin-left:10px }

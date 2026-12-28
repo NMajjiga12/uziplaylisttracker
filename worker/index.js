@@ -1,5 +1,5 @@
 const paths = /^\/(?:App\.(?:css|js)|api\/(?:session|songs|database|audio\/[1-9]\d{0,17}(?:\/download)?))?$/
-const writes = new Set(['/api/login','/api/logout','/api/password','/api/users'])
+const writes = new Set(['/api/login','/api/logout'])
 
 async function localRequest(request, env, url) {
   const headers = new Headers({Authorization:'Bearer ' + env.GATEWAY_SECRET})
@@ -31,7 +31,8 @@ async function localRequest(request, env, url) {
     }
     body = bytes.subarray(0,length)
   }
-  return env.ACCOUNTS.fetch(new Request('http://127.0.0.1:17842'+url.pathname,
+  const path = url.pathname === '/api/database' ? '/api/songs' : url.pathname
+  return env.ACCOUNTS.fetch(new Request('http://127.0.0.1:17842'+path,
     {method:request.method,headers,body,redirect:'manual'}))
 }
 
@@ -75,7 +76,7 @@ export default {
     const write = local && request.method === 'POST' && writes.has(pathname)
     if (request.method !== 'GET' && !write) return deny(405)
     if (protocol !== 'https:') return deny(403)
-    if (!paths.test(pathname) && !write && !(local && pathname === '/api/users')) return deny(404)
+    if (!paths.test(pathname) && !write) return deny(404)
     const assertion = request.headers.get('Cf-Access-Jwt-Assertion')
     if (!local && (!assertion || assertion.includes(','))) return deny(403)
 
@@ -107,7 +108,7 @@ export default {
       const response = new Response(upstream.body, upstream)
       response.headers.set('Cache-Control', 'no-store')
       response.headers.set('X-Content-Type-Options', 'nosniff')
-      if (!local || !write || !upstream.ok || pathname === '/api/users') response.headers.delete('Set-Cookie')
+      if (!local || !write || !upstream.ok) response.headers.delete('Set-Cookie')
       response.headers.delete('Authorization')
       response.headers.delete('X-Tracker-Session')
       response.headers.delete('X-Tracker-Access')

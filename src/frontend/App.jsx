@@ -70,7 +70,7 @@ function Storage({rows}) {
   </details>
 }
 
-function App({localUser, expired, signOut, settings}) {
+function App({expired, signOut}) {
   const [rows, setRows] = useState(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(false)
@@ -124,7 +124,6 @@ function App({localUser, expired, signOut, settings}) {
         {signOut || <a href="/cdn-cgi/access/logout" title="End your Cloudflare Access sessions">Sign out</a>}
       </aside>
     </header>
-    {settings}
     <nav aria-label="Library">
       {tabs.map((name, i) => <button key={name} aria-pressed={tab === i}
         onClick={() => { setTab(i); setPage(0) }}>{name} <b>{rows && counts[i]}</b></button>)}
@@ -137,7 +136,7 @@ function App({localUser, expired, signOut, settings}) {
         onChange={e => { setDownloadable(e.target.checked); setPage(0) }} /> Downloads enabled on SoundCloud</label>
       <span aria-live="polite">{rows && filtered.length + (filtered.length === 1 ? ' track' : ' tracks')}</span>
     </section>
-    {rows && !error && (!localUser || localUser.admin) && <Storage rows={rows}/>}
+    {rows && !error && <Storage rows={rows}/>}
     {error && <p role="alert">Couldn’t refresh the library. Reload to renew your Cloudflare sign-in or check your connection.</p>}
     <table>
       <thead><tr><th>#</th><th>Track / ID</th><th>Uploader</th><th>Time</th><th>{tab === 1 ? 'Removed' : 'First seen'}</th><th>Audio</th></tr></thead>

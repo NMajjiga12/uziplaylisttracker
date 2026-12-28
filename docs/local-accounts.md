@@ -1,54 +1,58 @@
-# Local accounts on CasaOS
+# One shared login
 
-**Integration status** · The React login and admin controls, Worker routing and PostgreSQL account module are implemented. The private catalog API adapter, credential bootstrap command and server deployment are pending review of the CasaOS source. Do not disable Access or point production at this module yet.
+The site checks a single username and password on CasaOS. Both people have the same library access. There is no registration, account editor or administrator page. Sign-out affects the current browser. To revoke access for one person, change the shared password and restart the gateway. Restarting invalidates all sessions.
 
-## Export only the existing API project
+## 1. Install the gateway on the CasaOS host
 
-Run in the Ubuntu host shell. Use a fresh directory under the code-server workspace you control. The Docker label selects the API Compose directory independently of the database and job project.
-
-```sh
-api_dir=$(sudo docker inspect --format '{{ index .Config.Labels "com.docker.compose.project.working_dir" }}' uzi-cloudflare-api-1)
-printf 'API project %s\n' "$api_dir"
-```
-
-Confirm the directory belongs to the API. With this repository checked out on Linux, run the following from the repository root. Otherwise use the pinned download in the setup instructions.
+Use the Ubuntu host terminal with Docker Compose and Python 3. Keep the existing Access application, API, tunnel, PostgreSQL and both jobs running. If you uploaded the gateway ZIP, extract it and enter the folder containing `compose.yaml`. Otherwise clone the repository in a new directory and enter `server/auth`.
 
 ```sh
-python3 packaging/export-api.py "$api_dir"
+sudo docker compose build shared
+sudo python3 setup.py
+sudo docker compose up -d shared
+sudo docker compose logs --tail 15 shared
 ```
 
-The [exporter](../packaging/export-api.py) only reads selected code, Docker and package files. It skips symlinks, hard links, hidden files, dependencies, media, dumps, SQL and data directories. It uses Gitleaks from PATH or downloads a checksum-verified Linux x64 or arm64 binary into a temporary directory. Scanning is local. No source is uploaded. It neither calls Compose config nor reads container environment variables.
+Setup asks for four values. Enter them privately in the terminal. Do not paste them into source code or chat.
 
-Review the listed files locally for secrets, private hostnames and personal information before typing **ZIP**. A clean scan is not a guarantee. Share only `tracker-api-source.zip`. If blocked, review a separate copy of the flagged source, replace sensitive literals with environment references, and retry against that copy. Never edit the running project to make it pass. If the folder only contains Compose configuration, locate the original API build source instead of exporting the container or its volumes.
+1. A shared username of 3–40 letters, numbers, underscores, periods or hyphens.
+2. A unique shared password of 15–128 characters. Share only the username and password using a password manager.
+3. A separate gateway key. Generate 64 random hexadecimal characters in a password manager. Keep the key for the Worker secret in step 2. Neither visitor needs it.
+4. Your existing read-only PostgreSQL URL for user `tracker_reader`, host `127.0.0.1`, port `55432`, database `tracker`. Use the existing API's reader connection string with its URL-encoded password. Do not supply a database owner login or query parameters.
 
-## Integration contract
+The initialized Docker volume holds the username, Argon2id hash, gateway key and database connection string in a private file. Protect access to Docker, the host and backups. The shared password itself is never written to that file. This service uses Linux host networking and listens only on `127.0.0.1:17842`. It reads the existing tables and creates no database objects.
 
-The current Worker defaults to Access and the existing `TRACKER` binding. A separate staging Worker will require `AUTH_MODE=local`, an `ACCOUNTS` private VPC binding for the proposed loopback port 17842, and a random 32-byte or longer `GATEWAY_SECRET` stored as a Worker secret and server secret. Do not commit any of them. The Worker rejects missing local settings and never falls back to the old reader. Keep port 17841 and the existing Access verifier intact.
-
-In local mode the Worker serves the public login shell. It requires a same-origin JSON POST for writes, limits request bodies to 2 KiB and forwards only selected headers. The private adapter must enforce the same body bound before buffering, bind only to server loopback and avoid logging cookies, headers or request bodies.
-
-- Provision once using `provision(db, username, password)` with an owner scoped to the separate account schema. Use a protected interactive prompt. Never pass passwords as command arguments. A unique partial index limits the administrator to one.
-- Call `createGateway({db, secret, read})` once per process. The returned handler accepts a Web Request and returns a Web Response. Use a restricted PostgreSQL connection for account data. Keep the existing read-only catalog role separate. The adapter's `read(path, range)` must invoke the existing catalog reader after authorization, without opening an unauthenticated HTTP route.
-- The account schema stores Argon2id hashes, hashed session tokens and expiry times. Sessions use secure, HTTP-only, same-site cookies for eight hours. Generation changes invalidate earlier sessions. Login and password checks are limited in memory per address and username for one process. Add shared throttling before scaling beyond a single instance.
-- Usernames accept 3–40 lowercase letters, digits, underscores or hyphens. Passwords accept 15–128 characters. Use unique passphrases. There is no public registration or default administrator password.
-
-| Local route | Permission and behavior |
-| --- | --- |
-| POST `/api/login` | Username and password, returns a session cookie |
-| GET `/api/session` | Signed-in username and administrator flag, 401 otherwise |
-| POST `/api/logout` | Revoke this session and expire its cookie |
-| POST `/api/password` | Check current password, replace it and revoke all sessions for the account |
-| GET, POST `/api/users` | Administrator lists regular accounts or creates, resets, disables, enables, revokes sessions or deletes them |
-| GET `/api/database` | Administrator only, Worker summarizes an authorized catalog read |
-| GET `/api/songs` and audio routes | Require an active account and a valid session |
-
-## Test before cutover
+Compare the startup log's catalog and audio counts to the original [database report](https://uzi-tracker.nmajjiga.workers.dev/api/database). Stop here if they differ or the service restarts. The reader assumes the schema in [deployment.md](deployment.md) and SoundCloud duration in milliseconds. Compare representative titles, uploaders, source links and durations before cutover. A local request without the gateway key should return 403.
 
 ```sh
-npm ci
-npm test
-npm --prefix server/auth ci
-npm --prefix server/auth test
+curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:17842/api/session
 ```
 
-The account tests use disposable embedded PostgreSQL and simulated catalog responses. No production credentials or recordings are required. The existing `check:live` script checks the Access deployment only. Before migration test the private adapter, revoke a session, verify anonymous API requests return 401, verify regular accounts cannot manage users or read the report, and check real catalog counts. Keep the original deployment available for rollback.
+## 2. Configure the Cloudflare Worker from Windows
+
+In Workers VPC create a separate HTTP service on the existing CasaOS tunnel pointing to `127.0.0.1`, port `17842`. Keep the original service on 17841 for rollback. Record both service IDs privately. Do not open either port on your router.
+
+Keep Cloudflare Access enabled for all traffic during this step. Update the Windows checkout to the latest main, open PowerShell in the repository root and replace NEW_SERVICE_ID with the new VPC service ID. The generator overwrites the ignored local Wrangler config.
+
+```powershell
+npm.cmd ci
+node worker/configure.mjs NEW_SERVICE_ID uzi-tracker shared
+npm.cmd run check:deploy
+npx.cmd wrangler secret put GATEWAY_SECRET --config worker/wrangler.json
+npm.cmd run deploy
+```
+
+Enter the private gateway key at the Wrangler prompt. The generator sets `AUTH_MODE=local` and binds `ACCOUNTS`. The Worker refuses to serve local mode without the binding and secret. Keep the Worker name consistent with the original deployment.
+
+## 3. Test and switch
+
+1. Pass the existing Access gate in a fresh browser. The site should now show the username/password form. Before signing into that form, open `/api/session`, `/api/songs` and `/api/database` under the same hostname. Expect HTTP 401. A 403 or 502 indicates a gateway configuration problem.
+2. Sign into the form. Compare the catalog and report with the old deployment. Test search and sign-out. Confirm a second signed-in browser stays signed in when the first signs out.
+3. Only after these checks, remove the extra Access gate for this Worker alone. Keep the tunnel and VPC service private. Leave unrelated applications and any shared identity provider untouched. Open a private browser and confirm only the site's login appears.
+4. Run `npm.cmd run check:live -- --shared`. It expects 200 for public assets and 401 for all protected API checks. If any library data appears anonymously, immediately restore the Access gate.
+
+## Operations
+
+- Repeat `sudo python3 setup.py` and `sudo docker compose restart shared` to change the shared login. Reuse the gateway key unless rotating it in Cloudflare too. Sessions use secure HTTP-only cookies, expire after eight hours and are stored in memory. Repeated failed logins are limited by IP. The service is intended for one instance.
+- Roll back by restoring the Access gate first, regenerating the original config with `node worker/configure.mjs OLD_SERVICE_ID uzi-tracker access`, then running `npm.cmd run deploy`. Confirm the old session check works before stopping the shared gateway.
+- Run `npm test` in the repository root and `npm ci` followed by `npm test` inside `server/auth` to test with a temporary database. No live credentials are required.

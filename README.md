@@ -4,21 +4,21 @@
 
 The tracker follows a SoundCloud playlist over time. Search by title, uploader or track ID, compare current and removed tracks, and play or save available MP3s. **Downloads enabled on SoundCloud** and **With audio** are independent filters. A track can remain in the catalog after it leaves the playlist.
 
-**Production uses Cloudflare Access.** The [local account architecture](docs/local-accounts.md) adds an invite-only username and password option with one administrator, built on CasaOS and PostgreSQL. It is staged for integration with the private API. Keep Access enabled until the new gateway is connected and verified. The [external provider guide](docs/access.md) is optional for existing Access deployments.
+**[Set up one shared login on CasaOS](docs/local-accounts.md)**. The site has a username and password form, independent browser sessions and a sign-out button. Only the server operator can change credentials. Existing installations retain Cloudflare Access until the owner switches modes.
 
 The React client refreshes the catalog every minute while the tab is visible. Opening the site never starts a playlist sync.
 
 ## How requests reach the database
 
-1. Cloudflare Access protects the entire site. The Worker serves the built React files through `ASSETS`.
-2. The Worker sends approved API paths through its private `TRACKER` VPC binding and the CasaOS tunnel. It forwards the Access assertion as `X-Tracker-Access` and preserves audio range requests.
-3. The CasaOS API validates the signed assertion and reads PostgreSQL using a read-only role. Separate metadata and audio jobs update the database.
+1. The Worker serves React through `ASSETS`. In shared mode the login page is public and library data requires a session.
+2. The Worker connects to the CasaOS gateway through the private `ACCOUNTS` VPC binding. The gateway verifies the Worker key and each browser session before querying PostgreSQL with a read-only role.
+3. The existing Access mode uses `TRACKER` and a signed Access assertion on a separate API. Both modes leave the metadata and audio jobs running independently.
 
-This repository contains the website, Worker, build scripts, tests and a separate [account module](server/auth/accounts.mjs). The private catalog API, Docker configuration, jobs, credentials and database stay on CasaOS. There is no Windows database fallback. A Git push updates the source repository. Publishing to Cloudflare is a separate step.
+The repository includes the [shared gateway and Compose project](server/auth). The original API, jobs, secrets and database stay on CasaOS. Publishing to GitHub, deploying the Worker and installing the gateway are separate operations.
 
 ## HTTP endpoints
 
-These endpoints describe the current Access deployment. Use HTTPS and `GET` with a signed-in session. Paths are relative to the site URL. The Worker does not forward query strings. [Local mode](docs/local-accounts.md) adds account endpoints and restricts database reports to the administrator.
+Use HTTPS and `GET` unless specified. Paths are relative to the site URL. The Worker does not forward query strings. Shared mode grants both people the same read-only access, including the database report.
 
 | Path | Response | Served by |
 | --- | --- | --- |
@@ -28,7 +28,8 @@ These endpoints describe the current Access deployment. Use HTTPS and `GET` with
 | [`/api/database`](https://uzi-tracker.nmajjiga.workers.dev/api/database) | Counts, missing tracks and the ten most recent additions | Worker summary of one `/api/songs` read |
 | `/api/audio/:id` | MP3 playback with single byte-range support | CasaOS API |
 | `/api/audio/:id/download` | Stored MP3 as an attachment named `<id>.mp3` | CasaOS API |
-| `/cdn-cgi/access/logout` | Sign out of Cloudflare Access across applications | Cloudflare Access, before the Worker |
+| POST `/api/login`, POST `/api/logout` | Start or revoke one browser session | Shared gateway only |
+| `/cdn-cgi/access/logout` | Sign out of Cloudflare Access across applications | Access mode only |
 
 Track IDs contain 1 to 18 decimal digits with no leading zero. Keep IDs as strings in JavaScript. The catalog includes `id`, `title`, `uploader`, `permalink`, `duration` in milliseconds, `downloadable`, `available`, `position`, `first_seen`, `checked_at` and `removed_at`. A non-null position indicates current membership. The download route returns the MP3 bytes already stored in PostgreSQL.
 

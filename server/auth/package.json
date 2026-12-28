@@ -10,7 +10,7 @@
   },
   "dependencies": {
     "@node-rs/argon2": "2.2.2",
-    "uzi-playlist-tracker": "file:../.."
+    "pg": "^8.23.1"
   },
   "devDependencies": {
     "@electric-sql/pglite": "0.6.4"
