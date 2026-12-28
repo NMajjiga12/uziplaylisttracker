@@ -4,7 +4,9 @@
 
 The tracker follows a SoundCloud playlist over time. Search by title, uploader or track ID, compare current and removed tracks, and play or save available MP3s. **Downloads enabled on SoundCloud** and **With audio** are independent filters. A track can remain in the catalog after it leaves the playlist.
 
-The site requires Cloudflare Access. The React client refreshes the catalog every minute while the tab is visible. Opening the site never starts a playlist sync.
+The site requires Cloudflare Access. To issue individual email and password accounts without giving guests Cloudflare accounts, follow [Manage guest access](docs/access.md). The owner must configure the identity provider and access policy separately from deploying this code.
+
+The React client refreshes the catalog every minute while the tab is visible. Opening the site never starts a playlist sync.
 
 ## How requests reach the database
 
@@ -26,6 +28,7 @@ Use HTTPS and `GET` with a signed-in session. Paths are relative to the site URL
 | [`/api/database`](https://uzi-tracker.nmajjiga.workers.dev/api/database) | Counts, missing tracks and the ten most recent additions | Worker summary of one `/api/songs` read |
 | `/api/audio/:id` | MP3 playback with single byte-range support | CasaOS API |
 | `/api/audio/:id/download` | Stored MP3 as an attachment named `<id>.mp3` | CasaOS API |
+| `/cdn-cgi/access/logout` | Sign out of Cloudflare Access across applications | Cloudflare Access, before the Worker |
 
 Track IDs contain 1 to 18 decimal digits with no leading zero. Keep IDs as strings in JavaScript. The catalog includes `id`, `title`, `uploader`, `permalink`, `duration` in milliseconds, `downloadable`, `available`, `position`, `first_seen`, `checked_at` and `removed_at`. A non-null position indicates current membership. The download route returns the MP3 bytes already stored in PostgreSQL.
 

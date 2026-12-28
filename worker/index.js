@@ -45,7 +45,7 @@ export default {
       response.headers.set('Content-Security-Policy', "default-src 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'")
       response.headers.set('Referrer-Policy', 'no-referrer')
       response.headers.set('X-Content-Type-Options', 'nosniff')
-      response.headers.set('Cache-Control', 'private, no-cache')
+      response.headers.set('Cache-Control', 'no-store')
       return response
     }
 
@@ -64,7 +64,13 @@ export default {
         if (!upstream.ok) return deny(upstream.status)
         return databaseReport(await upstream.json())
       }
-      return upstream
+      const response = new Response(upstream.body, upstream)
+      response.headers.set('Cache-Control', 'no-store')
+      response.headers.set('X-Content-Type-Options', 'nosniff')
+      response.headers.delete('Set-Cookie')
+      response.headers.delete('X-Tracker-Access')
+      response.headers.delete('Cf-Access-Jwt-Assertion')
+      return response
     } catch {
       return deny(502)
     }

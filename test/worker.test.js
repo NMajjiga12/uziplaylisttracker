@@ -6,9 +6,10 @@ import {storedLength} from '../src/frontend/storage.js'
 
 const origin='https://uzi-tracker.sample.workers.dev'
 test('workers.dev address, allowed routes and request isolation',async()=>{
-  for (const path of ['/','/App.js','/App.css','/api/database']) {
-    const anon=await worker.fetch(new Request(origin+path),{})
-    assert.equal(anon.status,403)
+  for (const path of ['/','/App.js','/App.css','/api/database','/api/session','/api/songs','/api/audio/1','/api/audio/1/download']) {
+    for (const headers of [{},{Authorization:'Basic fixture'},{'Cf-Access-Jwt-Assertion':'one,two'}]) {
+      assert.equal((await worker.fetch(new Request(origin+path,{headers}),{})).status,403)
+    }
   }
   let requests=0
   const env={TRACKER:{fetch:async request=>{
@@ -29,6 +30,15 @@ test('workers.dev address, allowed routes and request isolation',async()=>{
   }})
   assert.equal(response.status,502)
   assert.equal(requests,1)
+})
+
+test('API responses cannot set browser sessions or echo access headers',async()=>{
+  const headers={'Set-Cookie':'fixture=1','X-Tracker-Access':'fixture','Cf-Access-Jwt-Assertion':'fixture'}
+  const env={TRACKER:{fetch:async()=>Response.json({service:'fixture'},{headers})}}
+  const response=await worker.fetch(new Request(origin+'/api/session',{headers}),env)
+  assert.equal(response.status,200)
+  assert.equal(response.headers.get('cache-control'),'no-store')
+  for(const name of Object.keys(headers)) assert.equal(response.headers.get(name),null)
 })
 
 test('Worker preserves API denials, byte ranges and download headers',async ()=>{
@@ -115,7 +125,9 @@ test('built web interface is served from the Worker without contacting the API',
     const response=await worker.fetch(req,env)
     assert.equal(response.status,200)
     assert.match(response.headers.get('Content-Security-Policy'),/frame-ancestors 'none'/)
+    assert.match(response.headers.get('Cache-Control'),/no-store/)
     const body=await response.text()
+    if(path==='/App.js') assert.ok(body.includes('/cdn-cgi/access/logout'))
     assert.ok(body.length>0)
     if(path==='/'){
       assert.match(body,/src="\/App.js"/)

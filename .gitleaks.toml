@@ -1,0 +1,7 @@
+[extend]
+useDefault = true
+
+[[rules]]
+id = "tracker-database-credentials"
+description = "Database URL containing a username and password"
+regex = '''(?i)(?:mongodb(?:\+srv)?|postgres(?:ql)?)://[^\s/:@]+:[^\s/@]+@'''

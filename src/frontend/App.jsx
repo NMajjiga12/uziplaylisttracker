@@ -119,6 +119,7 @@ function App() {
       <div><small>SoundCloud / luvshrimpie</small><h1>Lil Uzi Vert</h1></div>
       <aside>{checked && <span>Synced {new Date(checked).toLocaleString()}</span>}
         <button disabled={busy} onClick={refresh}>Refresh library</button>
+        <a href="/cdn-cgi/access/logout" title="End your Cloudflare Access sessions">Sign out</a>
       </aside>
     </header>
     <nav aria-label="Library">

@@ -1,5 +1,6 @@
 const site = new URL('https://uzi-tracker.nmajjiga.workers.dev')
-const paths = ['/', '/App.css', '/App.js', '/api/session', '/api/songs', '/api/database']
+const paths = ['/', '/App.css', '/App.js', '/api/session', '/api/songs', '/api/database',
+  '/api/audio/1', '/api/audio/1/download']
 
 // Request no credentials and never follow a redirect into a login flow.
 for (const path of paths) {
