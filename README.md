@@ -4,7 +4,7 @@
 
 The tracker follows a SoundCloud playlist over time. Search by title, uploader or track ID, compare current and removed tracks, and play or save available MP3s. **Downloads enabled on SoundCloud** and **With audio** are independent filters. A track can remain in the catalog after it leaves the playlist.
 
-The site requires Cloudflare Access. To issue individual email and password accounts without giving guests Cloudflare accounts, follow [Manage guest access](docs/access.md). The owner must configure the identity provider and access policy separately from deploying this code.
+**Production uses Cloudflare Access.** The [local account architecture](docs/local-accounts.md) adds an invite-only username and password option with one administrator, built on CasaOS and PostgreSQL. It is staged for integration with the private API. Keep Access enabled until the new gateway is connected and verified. The [external provider guide](docs/access.md) is optional for existing Access deployments.
 
 The React client refreshes the catalog every minute while the tab is visible. Opening the site never starts a playlist sync.
 
@@ -14,11 +14,11 @@ The React client refreshes the catalog every minute while the tab is visible. Op
 2. The Worker sends approved API paths through its private `TRACKER` VPC binding and the CasaOS tunnel. It forwards the Access assertion as `X-Tracker-Access` and preserves audio range requests.
 3. The CasaOS API validates the signed assertion and reads PostgreSQL using a read-only role. Separate metadata and audio jobs update the database.
 
-This repository contains the website, Worker, build scripts and tests. The API source, Docker configuration, jobs, credentials and database stay on CasaOS. There is no local database fallback. A Git push updates the source repository. Publishing to Cloudflare is a separate step.
+This repository contains the website, Worker, build scripts, tests and a separate [account module](server/auth/accounts.mjs). The private catalog API, Docker configuration, jobs, credentials and database stay on CasaOS. There is no Windows database fallback. A Git push updates the source repository. Publishing to Cloudflare is a separate step.
 
 ## HTTP endpoints
 
-Use HTTPS and `GET` with a signed-in session. Paths are relative to the site URL. The Worker does not forward query strings.
+These endpoints describe the current Access deployment. Use HTTPS and `GET` with a signed-in session. Paths are relative to the site URL. The Worker does not forward query strings. [Local mode](docs/local-accounts.md) adds account endpoints and restricts database reports to the administrator.
 
 | Path | Response | Served by |
 | --- | --- | --- |

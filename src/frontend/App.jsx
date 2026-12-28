@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { isTrackPage } from '../soundcloud.js'
 import { storedLength } from './storage.js'
+import { Accounts } from './Accounts.jsx'
 import './App.css'
 
 const pageSize = 50
@@ -69,7 +70,7 @@ function Storage({rows}) {
   </details>
 }
 
-function App() {
+function App({localUser, expired, signOut, settings}) {
   const [rows, setRows] = useState(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(false)
@@ -84,6 +85,7 @@ function App() {
     setBusy(true)
     try {
       const response = await fetch('/api/songs', { signal: AbortSignal.timeout(15000) })
+      if (response.status === 401 && expired) return expired()
       if (!response.ok) throw new Error()
       setRows(await response.json())
       setError(false)
@@ -119,9 +121,10 @@ function App() {
       <div><small>SoundCloud / luvshrimpie</small><h1>Lil Uzi Vert</h1></div>
       <aside>{checked && <span>Synced {new Date(checked).toLocaleString()}</span>}
         <button disabled={busy} onClick={refresh}>Refresh library</button>
-        <a href="/cdn-cgi/access/logout" title="End your Cloudflare Access sessions">Sign out</a>
+        {signOut || <a href="/cdn-cgi/access/logout" title="End your Cloudflare Access sessions">Sign out</a>}
       </aside>
     </header>
+    {settings}
     <nav aria-label="Library">
       {tabs.map((name, i) => <button key={name} aria-pressed={tab === i}
         onClick={() => { setTab(i); setPage(0) }}>{name} <b>{rows && counts[i]}</b></button>)}
@@ -134,7 +137,7 @@ function App() {
         onChange={e => { setDownloadable(e.target.checked); setPage(0) }} /> Downloads enabled on SoundCloud</label>
       <span aria-live="polite">{rows && filtered.length + (filtered.length === 1 ? ' track' : ' tracks')}</span>
     </section>
-    {rows && !error && <Storage rows={rows}/>}
+    {rows && !error && (!localUser || localUser.admin) && <Storage rows={rows}/>}
     {error && <p role="alert">Couldn’t refresh the library. Reload to renew your Cloudflare sign-in or check your connection.</p>}
     <table>
       <thead><tr><th>#</th><th>Track / ID</th><th>Uploader</th><th>Time</th><th>{tab === 1 ? 'Removed' : 'First seen'}</th><th>Audio</th></tr></thead>
@@ -168,4 +171,4 @@ function App() {
   </main>
 }
 
-createRoot(document.getElementById('root')).render(<App />)
+createRoot(document.getElementById('root')).render(<Accounts Library={App}/>)

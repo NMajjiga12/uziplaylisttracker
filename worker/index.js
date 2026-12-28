@@ -1,4 +1,39 @@
 const paths = /^\/(?:App\.(?:css|js)|api\/(?:session|songs|database|audio\/[1-9]\d{0,17}(?:\/download)?))?$/
+const writes = new Set(['/api/login','/api/logout','/api/password','/api/users'])
+
+async function localRequest(request, env, url) {
+  const headers = new Headers({Authorization:'Bearer ' + env.GATEWAY_SECRET})
+  const token = request.headers.get('cookie')?.match(/(?:^|;\s*)__Host-tracker=([a-f0-9]{64})(?:;|$)/)
+  if (token) headers.set('X-Tracker-Session',token[1])
+  if (url.pathname.startsWith('/api/audio/') && request.headers.has('range'))
+    headers.set('Range',request.headers.get('range'))
+  let body
+  if (request.method === 'POST') {
+    if (request.headers.get('origin') !== url.origin) return deny(403)
+    if (request.headers.get('content-type') !== 'application/json') return deny(415)
+    const ip = request.headers.get('cf-connecting-ip')
+    if (!ip) return deny(403)
+    headers.set('X-Tracker-IP',ip)
+    headers.set('Content-Type','application/json')
+    const reader = request.body?.getReader()
+    if (!reader) return deny(400)
+    const bytes = new Uint8Array(2048)
+    let length = 0
+    while (true) {
+      const {done,value} = await reader.read()
+      if (done) break
+      if (length + value.length > bytes.length) {
+        await reader.cancel()
+        return deny(413)
+      }
+      bytes.set(value,length)
+      length += value.length
+    }
+    body = bytes.subarray(0,length)
+  }
+  return env.ACCOUNTS.fetch(new Request('http://127.0.0.1:17842'+url.pathname,
+    {method:request.method,headers,body,redirect:'manual'}))
+}
 
 function databaseReport(rows) {
   if (!Array.isArray(rows)) throw new Error('Invalid catalog')
@@ -32,17 +67,22 @@ function deny(status) {
 
 export default {
   async fetch(request, env) {
-    if (request.method !== 'GET') return deny(405)
-    const {pathname, protocol} = new URL(request.url)
+    const local = env.AUTH_MODE === 'local'
+    if (env.AUTH_MODE && !local && env.AUTH_MODE !== 'access') return deny(503)
+    if (local && (!env.ACCOUNTS || !env.GATEWAY_SECRET || env.GATEWAY_SECRET.length < 32)) return deny(503)
+    const url = new URL(request.url)
+    const {pathname, protocol} = url
+    const write = local && request.method === 'POST' && writes.has(pathname)
+    if (request.method !== 'GET' && !write) return deny(405)
     if (protocol !== 'https:') return deny(403)
-    if (!paths.test(pathname)) return deny(404)
+    if (!paths.test(pathname) && !write && !(local && pathname === '/api/users')) return deny(404)
     const assertion = request.headers.get('Cf-Access-Jwt-Assertion')
-    if (!assertion || assertion.includes(',')) return deny(403)
+    if (!local && (!assertion || assertion.includes(','))) return deny(403)
 
     if (!pathname.startsWith('/api/')) {
       const asset = await env.ASSETS.fetch(new Request(new URL(pathname, request.url)))
       const response = new Response(asset.body, asset)
-      response.headers.set('Content-Security-Policy', "default-src 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'")
+      response.headers.set('Content-Security-Policy', "default-src 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'self'")
       response.headers.set('Referrer-Policy', 'no-referrer')
       response.headers.set('X-Content-Type-Options', 'nosniff')
       response.headers.set('Cache-Control', 'no-store')
@@ -56,7 +96,7 @@ export default {
     try {
       // Reuse the authenticated PostgreSQL catalog on existing CasaOS deployments.
       const report = pathname === '/api/database'
-      const upstream = await env.TRACKER.fetch(new Request('http://127.0.0.1:17841' + (report ? '/api/songs' : pathname), {
+      const upstream = local ? await localRequest(request,env,url) : await env.TRACKER.fetch(new Request('http://127.0.0.1:17841' + (report ? '/api/songs' : pathname), {
         headers, redirect:'manual'
       }))
       if (upstream.status >= 300 && upstream.status < 400) return deny(502)
@@ -67,7 +107,9 @@ export default {
       const response = new Response(upstream.body, upstream)
       response.headers.set('Cache-Control', 'no-store')
       response.headers.set('X-Content-Type-Options', 'nosniff')
-      response.headers.delete('Set-Cookie')
+      if (!local || !write || !upstream.ok || pathname === '/api/users') response.headers.delete('Set-Cookie')
+      response.headers.delete('Authorization')
+      response.headers.delete('X-Tracker-Session')
       response.headers.delete('X-Tracker-Access')
       response.headers.delete('Cf-Access-Jwt-Assertion')
       return response

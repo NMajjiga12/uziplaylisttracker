@@ -1,5 +1,7 @@
 # Deploy the website and check CasaOS
 
+These instructions use Cloudflare Access. For the separate username/password integration and source-only CasaOS export, see [Local accounts](local-accounts.md). The standard configuration generator keeps Access mode.
+
 Use this guide for the existing installation. A fresh clone can build and test the website. Rebuilding the server also requires the private CasaOS project, its configuration and a database backup.
 
 ## Windows development machine
