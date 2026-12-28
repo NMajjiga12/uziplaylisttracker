@@ -55,7 +55,7 @@ Enter the private gateway key at the Wrangler prompt. The generator sets `AUTH_M
 1. Pass the existing Access gate in a fresh browser. The site should now show the username/password form. Before signing into that form, open `/api/session`, `/api/songs` and `/api/database` under the same hostname. Expect HTTP 401. A 403 or 502 indicates a gateway configuration problem.
 2. Sign into the form. Compare the catalog and report with the old deployment. Test search and sign-out. Confirm a second signed-in browser stays signed in when the first signs out.
 3. Only after these checks, remove the extra Access gate for this Worker alone. Keep the tunnel and VPC service private. Leave unrelated applications and any shared identity provider untouched. Open a private browser and confirm only the site's login appears.
-4. Run `npm.cmd run check:live -- --shared`. It expects 200 for public assets and 401 for all protected API checks. If any library data appears anonymously, immediately restore the Access gate.
+4. Run `npm.cmd run check:live`. It expects 200 for public assets and 401 for all protected API checks. If any library data appears anonymously, immediately restore the Access gate. Use `npm.cmd run check:live -- --access` when testing the original Access deployment.
 
 ## Operations
 

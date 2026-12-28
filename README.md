@@ -4,7 +4,9 @@
 
 The tracker follows a SoundCloud playlist over time. Search by title, uploader or track ID, compare current and removed tracks, and play or save available MP3s. **Downloads enabled on SoundCloud** and **With audio** are independent filters. A track can remain in the catalog after it leaves the playlist.
 
-**[Set up one shared login on CasaOS](docs/local-accounts.md)**. The site has a username and password form, independent browser sessions and a sign-out button. Only the server operator can change credentials. Existing installations retain Cloudflare Access until the owner switches modes.
+**[Shared login on CasaOS](docs/local-accounts.md)**. The production site uses one shared username and password with independent browser sessions. Visitors do not need an email address or a Cloudflare account. Only the server operator can change credentials. Cloudflare Access applies to previews only.
+
+Run `npm run check:live` to verify that the public login assets load and signed-out API requests are rejected. For a fresh production checkout generate the configuration with `node worker/configure.mjs NEW_SERVICE_ID uzi-tracker shared`, using the existing shared gateway VPC service ID. Keep the gateway key in Worker secrets.
 
 Use the library navigation to switch views. Filter by **Missing audio** to find tracks without a stored file, or sort by title, newest addition or duration. **Reset** restores playlist order and clears filters. The React client refreshes the catalog every minute while the tab is visible. Opening the site never starts a playlist sync.
 

@@ -1,5 +1,5 @@
 const site = new URL('https://uzi-tracker.nmajjiga.workers.dev')
-const shared = process.argv.includes('--shared')
+const shared = !process.argv.includes('--access')
 const paths = ['/', '/App.css', '/App.js', '/api/session', '/api/songs', '/api/database',
   '/api/audio/1', '/api/audio/1/download']
 
