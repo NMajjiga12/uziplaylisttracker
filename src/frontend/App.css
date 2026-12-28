@@ -1,10 +1,16 @@
 * { box-sizing:border-box }
 :root {
-  --blue:#3d49df;
-  --ink:#171d39;
-  --muted:#5d6682;
-  --line:#e1e5f1;
-  --paper:#f3f5fc;
+  color-scheme:dark;
+  --ink:#f3f3fc;
+  --muted:#b4bbce;
+  --line:#414755;
+  --paper:#282c34;
+  --panel:#2d323c;
+  --base:#21252b;
+  --field:#242830;
+  --accent:#be9afa;
+  --pink:#ff82c5;
+  --selected:#40394f;
   --rail:232px;
   font:14px/1.45 "Segoe UI",Arial,sans-serif;
   color:var(--ink);
@@ -16,55 +22,56 @@ button,input,select,a { font:inherit; color:inherit }
 button,a { display:inline-flex; align-items:center; justify-content:center; gap:9px; text-decoration:none; cursor:pointer }
 button { background:none; border:0; padding:0; font-weight:600 }
 button:disabled { cursor:default; opacity:.55 }
-button:not(:disabled):hover,a:hover { color:var(--blue) }
-:focus-visible { outline:2px solid var(--blue); outline-offset:3px }
+button:not(:disabled):hover,a:hover { color:var(--accent) }
+:focus-visible { outline:2px solid var(--accent); outline-offset:3px }
 .icon { width:18px; height:18px; flex:none }
 .sidebar {
   position:fixed; inset:0 auto 0 0; width:var(--rail); padding:0 14px;
-  display:flex; flex-direction:column; overflow:auto; color:#fff; background:var(--blue)
+  display:flex; flex-direction:column; overflow:auto; background:var(--base)
 }
 .brand { display:flex; align-items:center; gap:12px; font-size:21px; font-weight:700; letter-spacing:-.6px }
-.sidebar .brand { margin:25px 10px 46px }
-.sidebar small { display:block; color:#d2d8ff; text-transform:uppercase; font-size:11px; font-weight:600; letter-spacing:1.7px; margin:0 14px 12px }
+.brand svg { color:var(--pink) }
+.sidebar .brand { height:67px; margin:0 10px 32px }
+.sidebar small { display:block; color:var(--muted); text-transform:uppercase; font-size:11px; font-weight:600; letter-spacing:1.7px; margin:0 14px 12px }
 .sidebar button,.sidebar a {
   justify-content:start; width:100%; padding:13px 14px; gap:12px; margin-bottom:3px;
-  color:#f4f5ff; border-radius:4px; font-weight:500
+  color:#dddfea; border-radius:4px; font-weight:500
 }
-.sidebar :focus-visible { outline-color:white }
-.sidebar button[aria-pressed=true],.sidebar button:not(:disabled):hover,.sidebar a:hover { background:#ffffff2b; color:white }
-.sidebar button[aria-pressed=true] { font-weight:700 }
+.sidebar button:not(:disabled):hover,.sidebar a:hover { background:var(--panel); color:var(--ink) }
+.sidebar button[aria-pressed=true] { background:var(--selected); font-weight:600; color:var(--ink) }
+.sidebar [aria-pressed=true] :is(.icon,b) { color:var(--pink) }
 .sidebar b { margin-left:auto; font-size:12px; font-weight:600 }
-.tools { margin:26px 0; padding-top:25px; border-top:1px solid #ffffff40 }
-.tape { color:#c1c9ff; opacity:.48; width:var(--rail); flex:none; margin:auto -14px 14px }
+.tools { margin:26px 0; padding-top:25px; border-top:1px solid var(--line) }
+.tape { color:var(--accent); opacity:.65; width:var(--rail); flex:none; margin:auto -14px 14px }
 .dashboard main { margin-left:var(--rail) }
 .bar,.bar span,.heading,.listbar,footer,dialog header { display:flex; align-items:center }
 .bar {
   gap:24px; height:67px; padding:0 3.6%; border-bottom:1px solid var(--line);
-  background:#fff; color:var(--muted); font-size:13px
+  background:var(--base); color:var(--muted); font-size:13px
 }
 .bar span { gap:10px; margin-right:auto }
 .bar .icon { width:13px }
 .bar strong,.bar a,.bar button { font-weight:600; color:var(--ink) }
 .bar a,.bar button { border-left:1px solid var(--line); padding-left:24px; height:26px }
-.bar a:hover { color:var(--blue) }
+.bar a:hover { color:var(--accent) }
 .workspace { max-width:1540px; margin:auto; padding:32px 3.6% 130px }
 .heading { justify-content:space-between; margin-bottom:23px }
-h1 { font-size:32px; line-height:1.15; letter-spacing:-1px }
+h1 { color:var(--pink); font:700 38px/1.12 Georgia,serif; letter-spacing:-1px }
 .heading a { margin-top:6px; font-size:13px; color:var(--muted); gap:6px }
 .heading .icon { width:15px }
-.heading a:hover { color:var(--blue) }
-.primary,.account button { background:var(--blue); color:white; border-radius:4px; padding:0 18px; min-height:40px; font-size:13px }
-.primary:not(:disabled):hover,.account button:not(:disabled):hover { background:#2935bf; color:white }
-.filters,.catalog,dialog,.login form { background:white; border:1px solid var(--line); border-radius:4px }
+.heading a:hover { color:var(--accent) }
+.primary,.account button { background:var(--accent); color:var(--base); border-radius:4px; padding:0 18px; min-height:40px; font-size:13px }
+.primary:not(:disabled):hover,.account button:not(:disabled):hover { background:#d2b9ff; color:var(--base) }
+.filters,.catalog,dialog,.login form { background:var(--panel); border:1px solid var(--line); border-radius:4px }
 .filters { display:grid; grid-template-columns:minmax(160px,2fr) minmax(130px,1fr) minmax(170px,1fr) auto; gap:18px; align-items:end; padding:19px 22px 22px; margin-bottom:20px }
 label { display:grid; gap:7px; min-width:0; font-size:13px; font-weight:600 }
-input,select { height:39px; padding:0 11px; border:1px solid #dce0ef; border-radius:4px; background:#fafbff; min-width:0; width:100%; font-weight:400; font-size:14px }
+input,select { height:39px; padding:0 11px; border:1px solid #505767; border-radius:4px; background:var(--field); min-width:0; width:100%; font-weight:400; font-size:14px }
 select { cursor:pointer }
-input::placeholder { color:#69718a }
+input::placeholder { color:#a6aec2 }
 .search { position:relative }
 .search input { padding-left:37px }
 .search .icon { position:absolute; left:12px; top:11px; color:var(--muted) }
-.reset { color:var(--blue); height:39px; padding:0 5px; font-size:13px }
+.reset { color:var(--accent); height:39px; padding:0 5px; font-size:13px }
 .reset:disabled { color:var(--muted); opacity:.8 }
 .listbar { padding:17px 22px; gap:16px; flex-wrap:wrap }
 h2 { font-size:18px; letter-spacing:-.4px }
@@ -75,47 +82,48 @@ h2 { font-size:18px; letter-spacing:-.4px }
 .pages button { color:var(--muted); height:31px; width:31px; border-radius:3px; font-size:13px }
 .pages button:disabled { opacity:.4 }
 .pages button:not(:disabled):hover { background:var(--paper) }
-.pages button[aria-current=page],.pages button[aria-current=page]:hover { color:white; background:var(--blue) }
+.pages button[aria-current=page],.pages button[aria-current=page]:hover { color:var(--base); background:var(--accent) }
 .catalog>.pages { justify-content:end; padding:15px 22px; border-top:1px solid var(--line) }
 table { border-collapse:collapse; table-layout:fixed; width:100%; text-align:left }
 th,td { padding:10px; white-space:nowrap; text-overflow:ellipsis; overflow:hidden; border-top:1px solid var(--line) }
-th { color:var(--muted); background:#f8f9fe; font-weight:600; text-transform:uppercase; font-size:11px; letter-spacing:1px }
+th { color:var(--muted); background:var(--field); font-weight:600; text-transform:uppercase; font-size:11px; letter-spacing:1px }
 th:first-child,td:first-child { padding-left:22px; width:7%; color:var(--muted) }
 th:nth-child(3) { width:19% }
 th:nth-child(4) { width:10% }
 th:nth-child(5) { width:16% }
 th:last-child,td:last-child { width:124px; padding-right:20px; text-align:right }
-td { font-size:13px; color:#48506d; height:62px }
-tbody tr:hover { background:#f9faff }
-tr[aria-current=true] { background:#eef0ff }
+td { font-size:13px; color:#d2d6e3; height:62px }
+tbody tr:hover { background:#353b47 }
+tbody tr[aria-current=true] { background:var(--selected) }
+[aria-current=true] .track strong { color:var(--pink) }
 .track,.actions { display:flex; align-items:center; gap:13px }
 .track div { min-width:0 }
 .track strong,footer strong { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:14px; color:var(--ink); font-weight:600 }
 code { display:block; color:var(--muted); font:12px/1.5 Consolas,monospace }
-.play { width:33px; height:33px; flex:none; color:var(--blue); border:1px solid #ced3f8; border-radius:50% }
+.play { width:33px; height:33px; flex:none; color:var(--accent); border:1px solid #786496; border-radius:50% }
 .play svg { width:15px }
 .play:disabled { color:var(--muted); border-color:var(--line) }
-.play:not(:disabled):hover,[aria-current=true] .play { background:var(--blue); color:white; border-color:var(--blue) }
+.play:not(:disabled):hover,[aria-current=true] .play { background:var(--accent); color:var(--base); border-color:var(--accent) }
 .actions { justify-content:end; gap:6px }
 .actions a { height:32px; width:32px; color:var(--muted); border-radius:3px }
-.actions a:hover { color:var(--blue); background:#edf0ff }
+.actions a:hover { color:var(--accent); background:var(--base) }
 .actions span { font-size:12px }
 .catalog p { padding:18px 22px; text-align:center; color:var(--muted) }
-.skeleton { height:13px; width:75%; background:#e9ecf6; border-radius:2px }
-footer { position:fixed; bottom:0; left:var(--rail); right:0; background:white; border-top:2px solid var(--blue); padding:14px 3.6%; gap:20px; z-index:1 }
+.skeleton { height:13px; width:75%; background:var(--line); border-radius:2px }
+footer { position:fixed; bottom:0; left:var(--rail); right:0; background:var(--base); border-top:2px solid var(--pink); padding:14px 3.6%; gap:20px; z-index:1 }
 footer strong { flex:1 }
 audio { width:50%; height:40px }
 dialog { color:var(--ink); width:min(90%,430px); padding:24px }
-dialog::backdrop { background:#10194470 }
+dialog::backdrop { background:#0d0f15ad }
 dialog header { justify-content:space-between }
-dialog a,dialog>button { display:block; color:var(--blue); padding:6px 0 }
+dialog a,dialog>button { display:block; color:var(--accent); padding:6px 0 }
 dialog output { display:block; overflow-wrap:anywhere }
 .login { max-width:430px; padding:12vh 20px 40px; margin:auto }
-.login .brand { color:var(--blue); margin-bottom:26px }
+.login .brand { color:var(--accent); margin-bottom:26px }
 .login form { display:grid; gap:20px; padding:28px }
 .login h1 { font-size:26px }
 .login output:empty { display:none }
-.login output { color:#9e3241 }
+.login output { color:#ffa9bf }
 @media(max-width:1110px) {
   :root { --rail:207px }
   .sidebar button,.sidebar a { gap:8px; padding-inline:10px }
@@ -128,7 +136,7 @@ dialog output { display:block; overflow-wrap:anywhere }
 }
 @media(max-width:940px) {
   :root { --rail:0px }
-  .sidebar { position:static; width:auto; display:grid; grid-template-columns:1fr auto; padding:10px 3.6% }
+  .sidebar { position:static; width:auto; display:grid; align-items:center; grid-template-columns:1fr auto; padding:10px 3.6% }
   .sidebar .brand { margin:0 }
   .sidebar nav { grid-column:1/-1; grid-row:2; display:flex; margin-top:10px }
   .sidebar button,.sidebar a { width:auto; margin:0; padding-block:10px }

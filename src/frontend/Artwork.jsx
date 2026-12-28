@@ -28,13 +28,13 @@ export function Brand() {
 
 export function Tape() {
   return <svg aria-hidden="true" className="tape" viewBox="0 0 240 240" stroke="currentColor" strokeWidth="1.8" fill="none">
-    <path d="M-10 50C66 39 52 111 101 76C135 52 99 17 76 40C40 76 142 133 202 54Q226 22 256 43M-8 68Q23 62 47 96T102 120"/>
+    <path stroke="var(--pink)" d="M-10 50C66 39 52 111 101 76C135 52 99 17 76 40C40 76 142 133 202 54Q226 22 256 43M-8 68Q23 62 47 96T102 120"/>
     <g transform="rotate(-15 120 140)">
-      <rect x="23" y="82" width="194" height="121" rx="5" fill="var(--blue)"/>
+      <rect x="23" y="82" width="194" height="121" rx="5" fill="var(--base)"/>
       <rect x="33" y="93" width="174" height="77" rx="3"/>
       <path d="M33 106h174M33 112h174M33 118h174M68 203l6-24h92l6 24M90 190h60"/>
       <rect x="56" y="124" width="128" height="38" rx="19"/>
-      {[76,164].map(x=><g key={x}><circle cx={x} cy="143" r="13"/><circle cx={x} cy="143" r="9" strokeDasharray="3 6.42" strokeWidth="4"/></g>)}
+      {[76,164].map(x=><g key={x} stroke="var(--pink)"><circle cx={x} cy="143" r="13"/><circle cx={x} cy="143" r="9" strokeDasharray="3 6.42" strokeWidth="4"/></g>)}
       <path d="M98 139h44v8H98z"/>
     </g>
   </svg>
