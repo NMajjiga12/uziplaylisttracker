@@ -18,7 +18,7 @@ export async function provision(username,password) {
   return {username,encoded}
 }
 
-export function createGateway({username,encoded,secret,read,now=Date.now}) {
+export function createGateway({username,encoded,secret,read,admin,edit,now=Date.now}) {
   if (!username || !encoded?.startsWith('$argon2id$') || !secret || secret.length<32 || typeof read!=='function')
     throw new Error('Missing gateway configuration')
   const sessions=new Map(), attempts=new Map()
@@ -35,13 +35,15 @@ export function createGateway({username,encoded,secret,read,now=Date.now}) {
     try {
       const body=await request.json().catch(()=>null)
       if (typeof body?.username!=='string' || !validPassword(body.password)) return reply(401)
-      const correct=await verify(encoded,body.password)
-      if (!equal(body.username,username) || !correct) return reply(401)
+      const owner=!!(admin && edit && equal(body.username,admin.username))
+      const correct=await verify(owner?admin.encoded:encoded,body.password)
+      if ((!owner && !equal(body.username,username)) || !correct) return reply(401)
       attempts.delete(ip)
       const token=randomBytes(32).toString('hex')
       if (sessions.size>=16) sessions.delete(sessions.keys().next().value)
-      sessions.set(digest(token).toString('hex'),now()+expiresIn*1000)
-      return reply(200,{username},cookie(token))
+      const identity=owner ? {username:admin.username,admin:true,editing:false} : {username}
+      sessions.set(digest(token).toString('hex'),{until:now()+expiresIn*1000,identity})
+      return reply(200,identity,cookie(token))
     } finally { active-- }
   }
 
@@ -55,9 +57,25 @@ export function createGateway({username,encoded,secret,read,now=Date.now}) {
       sessions.delete(key)
       return reply(200,{},cookie(''))
     }
+    const session=sessions.get(key)
+    if (!(session?.until>now())) return reply(401)
+    const user=session.identity
+    if (path.startsWith('/api/admin/')) {
+      if (!user.admin) return reply(403)
+      if (method==='POST' && path==='/api/admin/mode') {
+        const data=await request.json().catch(()=>null)
+        if (typeof data?.editing!=='boolean') return reply(400)
+        user.editing=data.editing
+        return reply(200,user)
+      }
+      if (!user.editing) return reply(403)
+      if (method==='GET' && path==='/api/admin/hidden') return edit(request,null,'hidden')
+      const match=/^\/api\/admin\/([1-9]\d{0,17})\/(add|remove|restore|upload|clear|undo)$/.exec(path)
+      if (!match || method!=='POST') return reply(404)
+      return edit(request,match[1],match[2])
+    }
     if (method!=='GET') return reply(405)
-    if (!(sessions.get(key)>now())) return reply(401)
-    if (path==='/api/session') return reply(200,{username})
+    if (path==='/api/session') return reply(200,user)
     if (path==='/api/songs') return read(path)
     if (/^\/api\/audio\/[1-9]\d{0,17}(?:\/download)?$/.test(path)) return read(path,headers.get('range'))
     return reply(404)

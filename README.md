@@ -9,9 +9,16 @@ Sign in with the shared username and password from the archive owner. Each brows
 ## Using the library
 
 - **Stored audio** shows which tracks have an MP3 in the archive. Use the play button to listen or the download button to save the stored MP3.
-- **SoundCloud downloads** reflects the uploader’s download setting, independently of archive availability. The external link opens the track on SoundCloud.
+- **Newest added** sorts by the time the archive first saw each track, newest first. Tracks imported together appear in reverse playlist position, then descending numeric ID. SoundCloud upload dates and historical playlist addition dates can differ from the import time.
+- **Track title** uses natural alphabetical order with empty titles last. **Longest first** uses duration. **Playlist order** restores the source order. Sorting applies before pagination. The external link opens the track on SoundCloud.
 - **Refresh library** reads the latest saved catalog. The page also refreshes every minute while visible. Neither action starts a background job.
 - **Database report** shows catalog totals, missing audio and recent additions. Sign in before opening the JSON links below.
+
+## Catalog administration
+
+The shared login is read-only. The optional separate admin login can enable **Admin mode** to add an entry by SoundCloud ID, attach an authorized MP3 to a missing track, remove audio or hide an entire track. **Restore tracks** reverses manual removals. Manual entries appear in **All tracks**. The **Removed** tab continues to reflect SoundCloud playlist changes.
+
+The [admin gateway update](server/auth/ADMIN.md) stores edits in PostgreSQL separately from the automated jobs. The archive merges entries by track ID. An admin removal hides the stored bytes without deleting the original recording.
 
 ## Production services
 
@@ -29,7 +36,7 @@ The two scheduled jobs run independently on CasaOS. Their code and the database 
 
 ## HTTP endpoints
 
-Base URL: **https://uzi-tracker.nmajjiga.workers.dev**. Use HTTPS and the paths below without query parameters. Both POST requests require a matching site origin and `Content-Type: application/json`. The Worker limits each request body to 2,048 bytes.
+Base URL: **https://uzi-tracker.nmajjiga.workers.dev**. Use HTTPS and the paths below without query parameters. POST requests require a matching site origin and JSON bodies up to 2,048 bytes, except for MP3 uploads.
 
 | Method | Path | Result |
 | --- | --- | --- |
@@ -42,6 +49,21 @@ Base URL: **https://uzi-tracker.nmajjiga.workers.dev**. Use HTTPS and the paths 
 | GET | [`/api/database`](https://uzi-tracker.nmajjiga.workers.dev/api/database) | Worker summary of a single authenticated catalog read |
 | GET | `/api/audio/:id` | Stored MP3 for playback (`audio/mpeg`) |
 | GET | `/api/audio/:id/download` | Same bytes as an attachment named `<id>.mp3` |
+
+### Optional admin endpoints
+
+The gateway requires a separate admin session. All routes below except the mode switch also require editing to be enabled.
+
+| Method | Path | Action |
+| --- | --- | --- |
+| POST | `/api/admin/mode` | Set the session’s `editing` boolean |
+| GET | `/api/admin/hidden` | List manually removed IDs and titles |
+| POST | `/api/admin/:id/add` | Create a manual entry with `title`, `uploader` and `duration` in milliseconds |
+| POST | `/api/admin/:id/upload` | Attach an `audio/mpeg` body up to 24 MiB when audio is missing |
+| POST | `/api/admin/:id/clear` or `/undo` | Suppress or restore audio |
+| POST | `/api/admin/:id/remove` or `/restore` | Hide or restore the track and its audio |
+
+### Responses
 
 API reads require a session. A missing or expired session returns `401`. A rejected POST origin returns `403`. Repeated login attempts can return `429`.
 
@@ -57,6 +79,6 @@ Both audio routes support one byte range. A full response returns `200`, a valid
 | `current_songs`, `removed_songs` | Rows with a position and rows with a removal timestamp, counted independently |
 | `stored_audio`, `missing_audio`, `missing_tracks` | Rows with a non-null MP3, rows without one, and IDs and titles of missing tracks across both views |
 | `checked_at` | Latest playlist check in the catalog, which can predate the request |
-| `latest_additions` | Up to ten rows ordered by descending `first_seen`, breaking ties by ID as text |
+| `latest_additions` | Up to ten rows ordered by descending `first_seen`, breaking ties by later playlist position and then higher numeric ID |
 
 **Database report → Check stored sizes** probes two tracks at a time. An intentionally out-of-range request returns HTTP 416 with the stored length in `Content-Range`. This checks for nonempty values and stops after repeated errors. It cannot establish that every recording decodes correctly.

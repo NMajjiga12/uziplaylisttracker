@@ -24,3 +24,4 @@ worker/wrangler.*.local.json
 *.flac
 *.m4a
 songs_db/
+!server/auth/archive.sql

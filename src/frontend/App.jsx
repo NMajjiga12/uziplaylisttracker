@@ -1,3 +1,5 @@
+import {Admin} from './Admin.jsx'
+import { sortTracks } from '../order.js'
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { isTrackPage } from '../soundcloud.js'
@@ -76,7 +78,9 @@ function Storage({rows,dialog}) {
   </dialog>
 }
 
-function App({expired, signOut}) {
+function App({expired, signOut, admin, initialEditing=false}) {
+  const [editing,setEditing]=useState(initialEditing)
+  const [managed,setManaged]=useState(null)
   const [rows, setRows] = useState(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(false)
@@ -86,22 +90,24 @@ function App({expired, signOut}) {
   const [sort, setSort] = useState('playlist')
   const dialog=useRef(null)
   const fetching=useRef(false)
-  const [downloadable, setDownloadable] = useState(false)
   const [page, setPage] = useState(0)
   const [playing, setPlaying] = useState(null)
 
-  async function refresh() {
-    if (fetching.current) return
-    fetching.current=true
+  async function refresh(force=false) {
+    if (fetching.current && force!==true) return
+    const token=Symbol()
+    fetching.current=token
     setBusy(true)
     try {
       const response = await fetch('/api/songs', { signal: AbortSignal.timeout(15000) })
       if (response.status === 401 && expired) return expired()
       if (!response.ok) throw new Error()
-      setRows(await response.json())
+      const catalog=await response.json()
+      if (fetching.current!==token) return
+      setRows(catalog)
       setError(false)
-    } catch { setRows([]); setPlaying(null); setError(true) }
-    finally { fetching.current=false; setBusy(false) }
+    } catch { if(fetching.current===token) {setRows([]); setPlaying(null); setError(true)} }
+    finally { if(fetching.current===token) {fetching.current=false; setBusy(false)} }
   }
   useEffect(() => {
     refresh()
@@ -109,29 +115,24 @@ function App({expired, signOut}) {
     return () => clearInterval(timer)
   }, [])
 
-  const current = rows?.filter(row=>!row.removed_at).length || 0
-  const counts = [current, (rows?.length || 0) - current, rows?.length]
+  const current = rows?.filter(row=>row.position!=null).length || 0
+  const counts = [current, rows?.filter(row=>row.removed_at).length || 0, rows?.length]
   const filtered = useMemo(() => {
     const query = term.trim().toLowerCase()
     const results=(rows || []).filter(row =>
-      (tab === 2 || Boolean(row.removed_at) === (tab === 1)) &&
+      (tab === 2 || (tab===1 ? row.removed_at : row.position!=null)) &&
       (!audio || Boolean(row.available) === (audio==='stored')) &&
-      (!downloadable || row.downloadable) &&
       [row.title, row.uploader, row.id].some(value => String(value ?? '').toLowerCase().includes(query)))
-    if (sort==='title') results.sort((a,b)=>(a.title || '').localeCompare(b.title || ''))
-    if (sort==='duration') results.sort((a,b)=>b.duration-a.duration)
-    if (sort==='date') results.sort((a,b)=>Date.parse(b.first_seen)-Date.parse(a.first_seen))
-    return results
-  }, [rows, term, tab, audio, downloadable, sort])
+    return sortTracks(results,sort)
+  }, [rows, term, tab, audio, sort])
   const last = Math.max(0, Math.ceil(filtered.length / pageSize) - 1)
   const active = Math.min(page,last)
   const start = active * pageSize
   const checked = rows?.reduce((latest,row)=>row.checked_at>latest ? row.checked_at : latest,'')
-  const hasFilters = term || audio || downloadable
+  const hasFilters = term || audio
   function reset() {
     setTerm('')
     setAudio('')
-    setDownloadable(false)
     setSort('playlist')
     setPage(0)
   }
@@ -165,6 +166,12 @@ function App({expired, signOut}) {
           <div><h1>Lil Uzi Vert</h1><a href={source} target="_blank" rel="noopener noreferrer">SoundCloud / luvshrimpie <Icon name="external"/></a></div>
           <button className="primary" disabled={busy} onClick={refresh}><Icon name="refresh"/>{busy?'Refreshing':'Refresh library'}</button>
         </header>
+        {admin && <Admin editing={editing} setEditing={setEditing} track={managed}
+          close={()=>setManaged(null)} changed={async(id,action)=>{
+            if (playing?.id===id) setPlaying(null)
+            if (action==='add' || action==='restore') {reset();setTab(2);setTerm(id)}
+            await refresh(true)
+          }}/>}
         <section className="filters" aria-label="Filters">
           <label>Search tracks
             <span className="search"><Icon name="search"/>
@@ -175,11 +182,6 @@ function App({expired, signOut}) {
           <label>Stored audio
             <select value={audio} onChange={e=>{setAudio(e.target.value);setPage(0)}}>
               <option value="">All tracks</option><option value="stored">With audio</option><option value="missing">Missing audio</option>
-            </select>
-          </label>
-          <label>SoundCloud downloads
-            <select value={downloadable?'enabled':''} onChange={e=>{setDownloadable(!!e.target.value);setPage(0)}}>
-              <option value="">All tracks</option><option value="enabled">Downloads enabled</option>
             </select>
           </label>
           <button className="reset" disabled={!hasFilters && sort==='playlist'} onClick={reset}>Reset</button>
@@ -198,13 +200,13 @@ function App({expired, signOut}) {
             {last>0 && <Pagination active={active} last={last} setPage={setPage}/>}
           </header>
           <table>
-            <thead><tr><th>#</th><th>Track / ID</th><th>Uploader</th><th>Length</th><th>{tab===1?'Removed':'First seen'}</th><th>Actions</th></tr></thead>
+            <thead><tr><th>#</th><th>Track / ID</th><th>Uploader</th><th>Length</th><th>{tab===1 && sort!=='date'?'Removed':'First seen'}</th><th>Actions</th></tr></thead>
             <tbody>
               {!rows && Array.from({length:8},(_,i)=><tr key={i}>{Array.from({length:6},(_,j)=><td key={j}><div className="skeleton"/></td>)}</tr>)}
               {filtered.slice(start,start+pageSize).map(row=>{
                 const selected=playing?.id===row.id
                 return <tr key={row.id} aria-current={selected}>
-                  <td>{row.position ?? 'Out'}</td>
+                  <td>{row.manual?'N/A':row.position ?? 'Out'}</td>
                   <td><div className="track">
                     <button className="play" disabled={!row.available}
                       title={!row.available?'No stored audio':selected?'Stop':'Play'}
@@ -212,16 +214,18 @@ function App({expired, signOut}) {
                       onClick={()=>setPlaying(selected?null:row)}>
                       <svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d={selected?'M3 3h10v10H3z':'M4 2l10 6-10 6z'}/></svg>
                     </button>
-                    <div><strong title={row.title}>{row.title}</strong><code>{row.id}</code></div>
+                    <div><strong title={row.title}>{row.title?.replace(/\p{Cf}/gu,'').trim() || 'Untitled'}</strong><code>{row.id}</code></div>
                   </div></td>
                   <td title={row.uploader}>{row.uploader || 'Unknown'}</td>
-                  <td>{duration(row.duration)}</td>
-                  <td>{date(tab===1?row.removed_at:row.first_seen)}</td>
+                  <td>{row.duration?duration(row.duration):'N/A'}</td>
+                  <td>{date(tab===1 && sort!=='date'?row.removed_at:row.first_seen)}</td>
                   <td><div className="actions">
+                    {editing ? <button className="manage" onClick={()=>setManaged(row)}>Manage</button> : <>
                     {row.available ? <a aria-label={'Save MP3 of '+row.title} title="Save MP3" download={row.id+'.mp3'}
                       href={'/api/audio/'+row.id+'/download'}><Icon name="download"/></a> : <span>No audio</span>}
                     {isTrackPage(row.permalink) && <a href={row.permalink} target="_blank" rel="noopener noreferrer"
                       title="Open SoundCloud" aria-label={'Open '+row.title+' on SoundCloud'}><Icon name="external"/></a>}
+                    </>}
                   </div></td>
                 </tr>
               })}

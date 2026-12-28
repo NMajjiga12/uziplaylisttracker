@@ -43,6 +43,6 @@ export function Accounts({Library}) {
     </form>
   </main>
   if (!user.username) return <Library/>
-  return <Library expired={exit} signOut={<button onClick={()=>account('logout',{}).then(exit)
+  return <Library admin={user.admin} initialEditing={user.editing} expired={exit} signOut={<button onClick={()=>account('logout',{}).then(exit)
     .catch(()=>window.alert('Sign-out failed. Retry.'))}>Sign out</button>}/>
 }

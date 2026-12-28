@@ -1,5 +1,6 @@
+import { newest } from '../src/order.js'
 const paths = /^\/(?:App\.(?:css|js)|api\/(?:session|songs|database|audio\/[1-9]\d{0,17}(?:\/download)?))?$/
-const writes = new Set(['/api/login','/api/logout'])
+const writes = /^\/api\/(?:login|logout|admin\/(?:mode|[1-9]\d{0,17}\/(?:add|remove|restore|clear|undo|upload)))$/
 
 async function localRequest(request, env, url) {
   const headers = new Headers({Authorization:'Bearer ' + env.GATEWAY_SECRET})
@@ -10,11 +11,19 @@ async function localRequest(request, env, url) {
   let body
   if (request.method === 'POST') {
     if (request.headers.get('origin') !== url.origin) return deny(403)
-    if (request.headers.get('content-type') !== 'application/json') return deny(415)
+    const upload=url.pathname.endsWith('/upload')
+    const type=upload?'audio/mpeg':'application/json'
+    if (request.headers.get('content-type') !== type) return deny(415)
+    if (upload && !token) return deny(401)
     const ip = request.headers.get('cf-connecting-ip')
     if (!ip) return deny(403)
     headers.set('X-Tracker-IP',ip)
-    headers.set('Content-Type','application/json')
+    headers.set('Content-Type',type)
+    if (upload) {
+      if (!request.body || Number(request.headers.get('content-length'))>24*1024*1024) return deny(413)
+      return env.ACCOUNTS.fetch(new Request('http://127.0.0.1:17842'+url.pathname,
+        {method:'POST',headers,body:request.body,duplex:'half',redirect:'manual'}))
+    }
     const reader = request.body?.getReader()
     if (!reader) return deny(400)
     const bytes = new Uint8Array(2048)
@@ -52,8 +61,7 @@ function databaseReport(rows) {
     if (checked_at && (!lastCheck || checked_at > lastCheck)) lastCheck = checked_at
     additions.push({id, title, uploader, first_seen, position, available})
   }
-  additions.sort((a,b) => (b.first_seen || '').localeCompare(a.first_seen || '') ||
-    String(a.id).localeCompare(String(b.id)))
+  additions.sort(newest)
   return Response.json({
     checked_at:lastCheck, total_songs:rows.length, unique_ids:ids.size,
     duplicate_ids:rows.length-ids.size, current_songs:current, removed_songs:removed,
@@ -73,10 +81,10 @@ export default {
     if (local && (!env.ACCOUNTS || !env.GATEWAY_SECRET || env.GATEWAY_SECRET.length < 32)) return deny(503)
     const url = new URL(request.url)
     const {pathname, protocol} = url
-    const write = local && request.method === 'POST' && writes.has(pathname)
+    const write = local && request.method === 'POST' && writes.test(pathname)
     if (request.method !== 'GET' && !write) return deny(405)
     if (protocol !== 'https:') return deny(403)
-    if (!paths.test(pathname) && !write) return deny(404)
+    if (!paths.test(pathname) && !write && !(local && pathname==='/api/admin/hidden')) return deny(404)
     const assertion = request.headers.get('Cf-Access-Jwt-Assertion')
     if (!local && (!assertion || assertion.includes(','))) return deny(403)
 
@@ -108,7 +116,7 @@ export default {
       const response = new Response(upstream.body, upstream)
       response.headers.set('Cache-Control', 'no-store')
       response.headers.set('X-Content-Type-Options', 'nosniff')
-      if (!local || !write || !upstream.ok) response.headers.delete('Set-Cookie')
+      if (!local || !write || pathname.startsWith('/api/admin/') || !upstream.ok) response.headers.delete('Set-Cookie')
       response.headers.delete('Authorization')
       response.headers.delete('X-Tracker-Session')
       response.headers.delete('X-Tracker-Access')

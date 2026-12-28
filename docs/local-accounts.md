@@ -1,6 +1,6 @@
 # One shared login
 
-The site checks a single username and password on CasaOS. Both people have the same library access. There is no registration, account editor or administrator page. Sign-out affects the current browser. To revoke access for one person, change the shared password and restart the gateway. Restarting invalidates all sessions.
+The site checks a single username and password on CasaOS. Both people have the same library access. For a separate administrator login and editing permissions, follow the [optional gateway upgrade](../server/auth/ADMIN.md). Sign-out affects the current browser. To revoke access for one person, change the shared password and restart the gateway. Restarting invalidates all sessions.
 
 ## 1. Install the gateway on the CasaOS host
 

@@ -5,3 +5,6 @@
 !server.mjs
 !setup.mjs
 credentials*.txt*
+
+!admin.mjs
+!edit.mjs
